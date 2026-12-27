@@ -1,0 +1,1588 @@
+/* BookEdit IDE 前端逻辑
+ * 运行在 Qt 5.12 QWebEngine（Chromium 69）中，通过 QWebChannel 与 Python 后端通信。
+ * 仅使用 ES2018 语法，避免可选链、空值合并等新特性。
+ */
+(function () {
+  'use strict';
+
+  /* ======================== 基础工具 ======================== */
+  function $(id) { return document.getElementById(id); }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function parseJSON(s) {
+    if (s === null || s === undefined) return null;
+    if (typeof s !== 'string') return s;
+    try { return JSON.parse(s); } catch (e) { return null; }
+  }
+
+  /* 使用临时 textarea + execCommand 复制文本（兼容 QtWebEngine） */
+  function copyText(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  var toastTimer = null;
+  function showToast(msg, kind) {
+    var t = $('toast');
+    if (!t) {
+      t = el('div');
+      t.id = 'toast';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.className = 'show' + (kind ? ' ' + kind : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = ''; }, 2600);
+  }
+
+  /* ======================== 全局状态 ======================== */
+  var state = {
+    bridge: null,
+    connected: false,
+    catalog: null,
+    groupsById: {},
+    funcByName: {},
+    allFuncs: [],
+    userNames: {},
+    docCache: {},
+    cm: null,
+    samples: [],
+    collapsed: {},
+    running: false,
+    runSeq: 0,
+    currentRunId: null,
+    picking: false,
+    pickedElement: null,
+    modal: null,
+    saveTimer: null,
+    hintTimer: null,
+    popupTimer: null,
+    popupName: null,
+    pollTimer: null,
+    docReqSeq: 0,
+    /* ---- 编辑器偏好与脚本文件 ---- */
+    lineWrapping: true,      // 自动换行（默认开启）
+    scriptName: '未命名脚本.py',
+    currentPath: '',         // 当前脚本关联的本地文件路径（空 = 尚未保存到文件）
+  };
+
+  /* ======================== 后端桥接调用 ======================== */
+  function bcall(name) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      if (!state.bridge) { reject(new Error('后端尚未连接')); return; }
+      var fn = state.bridge[name];
+      if (typeof fn !== 'function') { reject(new Error('后端缺少方法：' + name)); return; }
+      try {
+        fn.apply(state.bridge, args.concat([function (reply) { resolve(parseJSON(reply)); }]));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  function connectBridge() {
+    if (state.connected) return;
+    if (typeof QWebChannel === 'undefined' || typeof qt === 'undefined' || !qt.webChannelTransport) {
+      setTimeout(connectBridge, 120);
+      return;
+    }
+    new QWebChannel(qt.webChannelTransport, function (channel) {
+      var b = channel.objects && channel.objects.bridge;
+      if (!b) { setTimeout(connectBridge, 200); return; }
+      state.bridge = b;
+      state.connected = true;
+      setupBridgeSignals();
+      setConnectionState('ok', '已连接后端');
+      initAfterBridge();
+    });
+  }
+
+  function setupBridgeSignals() {
+    state.bridge.run_finished.connect(function (payload) {
+      onRunFinished(parseJSON(payload));
+    });
+    state.bridge.pick_hover.connect(function (payload) {
+      onPickHover(parseJSON(payload));
+    });
+    state.bridge.pick_finished.connect(function (payload) {
+      onPickFinished(parseJSON(payload));
+    });
+    state.bridge.state_changed.connect(function (payload) {
+      applyState(parseJSON(payload));
+    });
+  }
+
+  function setConnectionState(kind, text) {
+    var node = $('st-conn');
+    node.className = kind || '';
+    node.textContent = text;
+  }
+
+  function initAfterBridge() {
+    refreshCatalog().then(function () {
+      restoreLastSession().then(function (restored) {
+        loadSamples();
+        if (!restored && !state.cm.getValue().trim()) {
+          // 没有任何上次会话时才从示例里取初始脚本
+          setTimeout(function () {
+            if (!state.cm.getValue().trim() && state.samples.length) {
+              applyLoadedScript(state.samples[0].code,
+                '示例：' + (state.samples[0].title || state.samples[0].id), '');
+            }
+          }, 200);
+        }
+      });
+    });
+    pollState();
+    if (state.pollTimer) clearInterval(state.pollTimer);
+    state.pollTimer = setInterval(pollState, 1500);
+  }
+
+  /* 恢复上次会话：优先读取后端保存的 last_session.json（窗口关闭、重启
+   * calibre 后都有效），没有时回退到浏览器 localStorage（旧版保存方式）。
+   * 返回值 resolve(true/false) 表示是否恢复了内容。 */
+  function restoreLastSession() {
+    return bcall('get_last_script').then(function (sess) {
+      if (sess && sess.ok && typeof sess.code === 'string' && sess.code.length) {
+        applyLoadedScript(sess.code, sess.name || '未命名脚本.py', sess.path || '');
+        setLineWrapping(sess.line_wrapping !== false, true);
+        return true;
+      }
+      var saved = loadSavedScript();
+      if (saved) {
+        state.cm.setValue(saved);
+        state.cm.clearHistory();
+        markModified(false);
+        return true;
+      }
+      return false;
+    }).catch(function () {
+      var saved = loadSavedScript();
+      if (saved) {
+        state.cm.setValue(saved);
+        state.cm.clearHistory();
+        markModified(false);
+        return true;
+      }
+      return false;
+    });
+  }
+
+  /* ======================== 函数库目录 ======================== */
+  function refreshCatalog() {
+    return bcall('get_catalog').then(function (cat) {
+      if (!cat) return;
+      state.catalog = cat;
+      state.docCache = {};
+      rebuildIndexes();
+      renderTree();
+      if (cat.load_errors && cat.load_errors.length) {
+        console.error('函数库加载错误：', cat.load_errors.join('\n'));
+      }
+    }).catch(function (e) {
+      console.error('获取函数库失败', e);
+    });
+  }
+
+  function rebuildIndexes() {
+    state.groupsById = {};
+    state.funcByName = {};
+    state.allFuncs = [];
+    state.userNames = {};
+    var cat = state.catalog;
+    if (!cat) return;
+    (cat.groups || []).forEach(function (g) {
+      state.groupsById[g.id] = g;
+      g.functions.forEach(function (f) {
+        state.funcByName[f.name] = f;
+        state.allFuncs.push(f);
+      });
+    });
+    (cat.user_functions || []).forEach(function (u) {
+      state.userNames[u.name] = u;
+    });
+    refreshEditorOverlay();
+  }
+
+  /* 函数库更新后重建语法高亮 overlay（新增/删除了我的函数时颜色要跟着变） */
+  function refreshEditorOverlay() {
+    if (!state.cm) return;
+    try {
+      if (state._overlay) state.cm.removeOverlay(state._overlay);
+    } catch (e) { }
+    state._overlay = {
+      token: function (stream) {
+        var base = stream.baseToken();
+        var btype = (base && base.type) || '';
+        if (btype && (btype.indexOf('comment') >= 0 || btype.indexOf('string') >= 0)) {
+          stream.next();
+          return null;
+        }
+        var ch = stream.peek();
+        if (ch && /[A-Za-z_]/.test(ch)) {
+          var rest = stream.string.slice(stream.pos);
+          var nsMatch = /^([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)?/.exec(rest);
+          if (nsMatch && state.groupsById[nsMatch[1]]) {
+            if (nsMatch[2] && state.funcByName[nsMatch[1] + '.' + nsMatch[2]]) {
+              stream.pos += nsMatch[0].length;
+              return 'ide-func';
+            }
+            stream.pos += nsMatch[0].length;
+            return 'ide-ns';
+          }
+          var wordMatch = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest);
+          if (wordMatch) {
+            stream.pos += wordMatch[0].length;
+            if (state.userNames[wordMatch[0]]) return 'ide-userfunc';
+            return null;
+          }
+        }
+        stream.next();
+        return null;
+      },
+      priority: 1
+    };
+    try { state.cm.addOverlay(state._overlay); } catch (e) { console.error('addOverlay 出错', e); }
+  }
+
+  function funcMatches(f, q) {
+    if (!q) return true;
+    var hay = (f.name + ' ' + f.title + ' ' + f.summary + ' ' + (f.group_title || '')).toLowerCase();
+    return hay.indexOf(q) >= 0;
+  }
+
+  function renderTree() {
+    var root = $('func-tree');
+    var scrollTop = root.scrollTop;
+    clear(root);
+    var cat = state.catalog;
+    if (!cat) {
+      root.appendChild(el('div', 'tree-empty', '正在载入函数库…'));
+      return;
+    }
+    var q = ($('func-search').value || '').trim().toLowerCase();
+    var shown = 0;
+
+    (cat.groups || []).forEach(function (g) {
+      var funcs = g.functions.filter(function (f) { return funcMatches(f, q); });
+      if (!funcs.length) return;
+      shown += funcs.length;
+      var collapsed = !q && state.collapsed[g.id];
+      root.appendChild(buildGroupNode(g.id, g.title, funcs, collapsed, false));
+    });
+
+    // 我的函数
+    var users = (cat.user_functions || []).filter(function (u) {
+      if (!q) return true;
+      return (u.name + ' ' + (u.summary || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    shown += users.length;
+    root.appendChild(buildUserGroupNode(users, !q && state.collapsed['__user__']));
+
+    if (!shown) {
+      root.appendChild(el('div', 'tree-empty', '没有匹配的函数'));
+    }
+    root.scrollTop = scrollTop;
+  }
+
+  function buildGroupNode(gid, title, funcs, collapsed, isUser) {
+    var group = el('div', 'tree-group' + (collapsed ? ' collapsed' : ''));
+    group.setAttribute('data-gid', gid);
+    var head = el('div', 'tree-group-head');
+    var caret = el('span', 'caret', collapsed ? '▸' : '▾');
+    head.appendChild(caret);
+    head.appendChild(el('span', 'g-title', title));
+    head.appendChild(el('span', 'g-count', String(funcs.length)));
+    if (isUser) {
+      var add = el('span', 'g-add', '＋');
+      add.title = '新建用户函数';
+      add.addEventListener('click', function (ev) { ev.stopPropagation(); newUserFunction(); });
+      head.appendChild(add);
+    }
+    head.addEventListener('click', function () {
+      var key = isUser ? '__user__' : gid;
+      state.collapsed[key] = !state.collapsed[key];
+      group.classList.toggle('collapsed');
+      caret.textContent = group.classList.contains('collapsed') ? '▸' : '▾';
+    });
+    group.appendChild(head);
+
+    var items = el('div', 'tree-items');
+    funcs.forEach(function (f) {
+      var item = el('div', 'tree-item');
+      item.setAttribute('data-name', f.name);
+      item.appendChild(el('span', 'ti-name', isUser ? f.name : (f.namespace + '.' + f.member)));
+      item.appendChild(el('span', 'ti-title', f.title || ''));
+      if (isUser) {
+        var edit = el('span', 'ti-edit', '✎');
+        edit.title = '编辑此函数';
+        edit.addEventListener('click', function (ev) { ev.stopPropagation(); editUserFunction(f.name); });
+        item.appendChild(edit);
+        var del = el('span', 'ti-del', '×');
+        del.title = '删除此函数';
+        del.addEventListener('click', function (ev) { ev.stopPropagation(); deleteUserFunction(f.name); });
+        item.appendChild(del);
+      }
+      item.addEventListener('click', function () {
+        markSelectedFunction(f.name);
+        showDocInPanel(f.name);
+      });
+      item.addEventListener('dblclick', function () {
+        insertIntoEditor(f.name + '()');
+      });
+      items.appendChild(item);
+    });
+    group.appendChild(items);
+    return group;
+  }
+
+  function buildUserGroupNode(users, collapsed) {
+    var group = el('div', 'tree-group' + (collapsed ? ' collapsed' : ''));
+    group.setAttribute('data-gid', '__user__');
+    var head = el('div', 'tree-group-head');
+    var caret = el('span', 'caret', collapsed ? '▸' : '▾');
+    head.appendChild(caret);
+    head.appendChild(el('span', 'g-title', '我的函数'));
+    var add = el('span', 'g-add', '＋');
+    add.title = '新建用户函数';
+    add.addEventListener('click', function (ev) { ev.stopPropagation(); newUserFunction(); });
+    head.appendChild(add);
+    head.appendChild(el('span', 'g-count', String(users.length)));
+    head.addEventListener('click', function () {
+      state.collapsed['__user__'] = !state.collapsed['__user__'];
+      group.classList.toggle('collapsed');
+      caret.textContent = group.classList.contains('collapsed') ? '▸' : '▾';
+    });
+    group.appendChild(head);
+
+    var items = el('div', 'tree-items');
+    if (!users.length) {
+      items.appendChild(el('div', 'tree-empty', '还没有用户函数：点击 ＋ 或「把当前脚本存为我的函数」'));
+    }
+    users.forEach(function (u) {
+      var item = el('div', 'tree-item');
+      item.setAttribute('data-name', u.name);
+      item.appendChild(el('span', 'ti-name', u.name));
+      item.appendChild(el('span', 'ti-title', u.summary || ''));
+      var edit = el('span', 'ti-edit', '✎');
+      edit.title = '编辑此函数';
+      edit.addEventListener('click', function (ev) { ev.stopPropagation(); editUserFunction(u.name); });
+      item.appendChild(edit);
+      var del = el('span', 'ti-del', '×');
+      del.title = '删除此函数';
+      del.addEventListener('click', function (ev) { ev.stopPropagation(); deleteUserFunction(u.name); });
+      item.appendChild(del);
+      item.addEventListener('click', function () {
+        markSelectedFunction(u.name);
+        showDocInPanel(u.name);
+      });
+      item.addEventListener('dblclick', function () {
+        insertIntoEditor(u.name + '()');
+      });
+      items.appendChild(item);
+    });
+    group.appendChild(items);
+    return group;
+  }
+
+  function markSelectedFunction(name) {
+    var items = $('func-tree').querySelectorAll('.tree-item');
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.toggle('selected', items[i].getAttribute('data-name') === name);
+    }
+  }
+
+  /* ======================== 文档面板 ======================== */
+  function getDoc(name) {
+    if (state.docCache[name]) return Promise.resolve(state.docCache[name]);
+    return bcall('get_doc', name).then(function (doc) {
+      if (doc && !doc.error) state.docCache[name] = doc;
+      return doc;
+    }).catch(function () { return null; });
+  }
+
+  function showDocInPanel(name) {
+    var seq = ++state.docReqSeq;
+    return getDoc(name).then(function (doc) {
+      if (seq !== state.docReqSeq) return;   // 丢弃过期响应
+      if (!doc) return;
+      if (doc.error) { renderDocError(doc.error); return; }
+      renderDoc(doc);
+    });
+  }
+
+  function renderDocError(msg) {
+    var root = $('doc-content');
+    clear(root);
+    root.appendChild(el('div', 'doc-details', msg));
+    $('doc-panel').scrollTop = 0;
+  }
+
+  function codeBlock(text, showCopy) {
+    var box = el('div', 'doc-code');
+    box.appendChild(document.createTextNode(text));
+    if (showCopy) {
+      var b = el('button', 'copy-btn', '复制');
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (copyText(text)) {
+          b.textContent = '已复制';
+          setTimeout(function () { b.textContent = '复制'; }, 1200);
+        } else {
+          b.textContent = '失败';
+          setTimeout(function () { b.textContent = '复制'; }, 1200);
+        }
+      });
+      box.appendChild(b);
+    }
+    return box;
+  }
+
+  function renderDoc(doc) {
+    var root = $('doc-content');
+    clear(root);
+    var wrap = el('div');
+
+    var head = el('div', 'doc-head');
+    head.appendChild(el('span', 'doc-title', doc.title || doc.name));
+    if (doc.group_title) head.appendChild(el('span', 'doc-badge', doc.group_title));
+    if (doc.is_user) head.appendChild(el('span', 'doc-badge user', '我的函数'));
+    if (doc.modifies) head.appendChild(el('span', 'doc-badge warn', '⚠ 会修改书籍'));
+    wrap.appendChild(head);
+    wrap.appendChild(el('div', 'doc-fullname', doc.name));
+
+    if (doc.signature) {
+      wrap.appendChild(el('div', 'doc-section-title', '签名'));
+      wrap.appendChild(codeBlock(doc.signature, true));
+    }
+    if (doc.summary) {
+      wrap.appendChild(el('div', 'doc-section-title', '摘要'));
+      wrap.appendChild(el('div', 'doc-details', doc.summary));
+    }
+    if (doc.details && doc.details !== doc.summary) {
+      wrap.appendChild(el('div', 'doc-section-title', '详细说明'));
+      wrap.appendChild(el('div', 'doc-details', doc.details));
+    }
+    if (doc.params && doc.params.length) {
+      wrap.appendChild(el('div', 'doc-section-title', '参数'));
+      var table = el('table', 'doc-params');
+      var trh = el('tr');
+      trh.appendChild(el('th', null, '参数'));
+      trh.appendChild(el('th', null, '类型'));
+      trh.appendChild(el('th', null, '说明'));
+      table.appendChild(trh);
+      doc.params.forEach(function (p) {
+        var tr = el('tr');
+        var td1 = el('td', 'p-name', p.name);
+        tr.appendChild(td1);
+        var td2 = el('td');
+        td2.appendChild(el('span', 'p-type', p.type || ''));
+        if (!p.required) {
+          td2.appendChild(document.createTextNode(' '));
+          td2.appendChild(el('span', 'p-opt', '可选' + (p.default !== null && p.default !== undefined ? '，默认 ' + JSON.stringify(p.default) : '')));
+        }
+        tr.appendChild(td2);
+        tr.appendChild(el('td', null, p.desc || ''));
+        table.appendChild(tr);
+      });
+      wrap.appendChild(table);
+    }
+    if (doc.returns || doc.returns_type) {
+      wrap.appendChild(el('div', 'doc-section-title', '返回值'));
+      var ret = el('div', 'doc-ret');
+      if (doc.returns_type) ret.appendChild(el('span', 'rt', doc.returns_type));
+      if (doc.returns_type && doc.returns) ret.appendChild(document.createTextNode('  '));
+      if (doc.returns) ret.appendChild(document.createTextNode(doc.returns));
+      wrap.appendChild(ret);
+    }
+    if (doc.example) {
+      wrap.appendChild(el('div', 'doc-section-title', '示例'));
+      wrap.appendChild(codeBlock(doc.example, true));
+      var ins = el('button', 'btn doc-inline-btn', '插入到编辑器');
+      ins.addEventListener('click', function () { insertIntoEditor(doc.example); });
+      wrap.appendChild(ins);
+    }
+    if (doc.raises) {
+      wrap.appendChild(el('div', 'doc-section-title', '可能抛出的异常'));
+      wrap.appendChild(el('div', 'doc-details', doc.raises));
+    }
+    if (doc.code) {
+      wrap.appendChild(el('div', 'doc-section-title', '函数源码'));
+      wrap.appendChild(codeBlock(doc.code, true));
+      var loadBtn = el('button', 'btn doc-inline-btn', '载入到编辑器');
+      loadBtn.addEventListener('click', function () {
+        applyLoadedScript(doc.code, doc.name + '.py', '');
+      });
+      wrap.appendChild(loadBtn);
+    }
+    root.appendChild(wrap);
+    $('doc-panel').scrollTop = 0;
+  }
+
+  function renderWelcome() {
+    var root = $('doc-content');
+    clear(root);
+    var w = el('div', 'doc-welcome');
+    w.appendChild(el('h2', null, 'BookEdit IDE 函数文档'));
+    w.appendChild(el('p', null, '在左侧函数库中单击函数可在此查看完整中文文档；在编辑器中把光标停在函数名上，或调出补全列表时，也会自动显示文档。'));
+    w.appendChild(el('div', 'doc-section-title', '常用操作'));
+    var col = el('div', 'kcol');
+    var rows = [
+      ['Ctrl+Enter', '运行当前脚本'],
+      ['F5', '开始调试 / 暂停时继续运行'],
+      ['F10 / F11', '调试：步过 / 步入（Shift+F11 步出，Shift+F5 停止）'],
+      ['行号区点击', '设置 / 取消断点（红色圆点）'],
+      ['Ctrl+S / Ctrl+O', '保存脚本到本地文件 / 从本地文件打开脚本'],
+      ['Ctrl+Space', '手动调出代码补全'],
+      ['输入 .', '自动补全命名空间成员（如 book. 后列出全部书籍函数）'],
+      ['Ctrl+/', '注释 / 取消注释选中行'],
+      ['Ctrl+F', '在当前脚本中查找'],
+      ['双击函数', '在光标处插入函数调用'],
+      ['审查元素', '拾取 bookedit 的按钮/输入框/动作，并执行点击、输入、发送按键'],
+      ['我的函数', '把脚本保存为私有函数，之后可在任意脚本中直接调用']
+    ];
+    rows.forEach(function (r) {
+      var row = el('div', 'krow');
+      row.appendChild(el('kbd', null, r[0]));
+      row.appendChild(el('span', null, r[1]));
+      col.appendChild(row);
+    });
+    w.appendChild(col);
+    w.appendChild(el('div', 'doc-section-title', '提示'));
+    w.appendChild(el('p', null, '脚本可直接使用 book、files、editor、ui、inspect、preview、toc、check、polish、text、app 这些命名空间。例如：book.info()、files.read(name)、inspect.click(selector)。'));
+    root.appendChild(w);
+    $('doc-panel').scrollTop = 0;
+  }
+
+  /* ======================== 编辑器 ======================== */
+  var PY_KEYWORDS = [
+    'and', 'as', 'assert', 'break', 'class', 'continue', 'def', 'del', 'elif', 'else',
+    'except', 'False', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'is',
+    'lambda', 'None', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'True',
+    'try', 'while', 'with', 'yield', 'print', 'range', 'len', 'enumerate', 'zip',
+    'sorted', 'list', 'dict', 'set', 'tuple', 'str', 'int', 'float', 'bool', 'open',
+    'isinstance', 'min', 'max', 'sum', 'any', 'all'
+  ];
+
+  function initEditor() {
+    state.cm = CodeMirror.fromTextArea($('code'), {
+      mode: 'python',
+      theme: 'bookedit',
+      lineNumbers: true,
+      gutters: ['CodeMirror-linenumbers'],
+      indentUnit: 4,
+      tabSize: 4,
+      indentWithTabs: false,
+      matchBrackets: true,
+      autoCloseBrackets: true,
+      styleActiveLine: true,
+      lineWrapping: state.lineWrapping,
+      extraKeys: {
+        'Ctrl-Enter': function () { runScript(); },
+        'Cmd-Enter': function () { runScript(); },
+        'Ctrl-Space': function (cm) { showHintNow(); },
+        'Cmd-Space': function (cm) { showHintNow(); },
+        'Ctrl-S': function (cm) { saveScriptToFile(); },
+        'Cmd-S': function (cm) { saveScriptToFile(); },
+        'Ctrl-O': function (cm) { importScriptFile(); },
+        'Cmd-O': function (cm) { importScriptFile(); },
+        'Ctrl-/': 'toggleComment',
+        'Cmd-/': 'toggleComment',
+        'Ctrl-F': 'find',
+        'Cmd-F': 'find',
+        'Tab': function (cm) {
+          if (cm.somethingSelected()) cm.indentSelection('add');
+          else cm.replaceSelection('    ', 'end');
+        }
+      }
+    });
+
+    state.cm.on('change', function (cm, change) {
+      markModified(true);
+      saveScriptSoon();
+      hidePopup();
+      // 代码补全：基于同步触发的 change 事件（origin === '+input' 表示用户输入）。
+      // 注意：不要依赖 inputRead 事件 —— 它由 CodeMirror 的 signalLater 通过
+      // setTimeout 延迟派发，在 QtWebEngine 窗口失焦时会被节流，导致补全弹出很慢
+      // 甚至不弹出。
+      if (change && change.origin === '+input' && change.text && change.text.length) {
+        var text = change.text[0] || '';
+        if (text) {
+          var last = text.charAt(text.length - 1);
+          if (last === '.') {
+            // 输入点号：立即弹出命名空间成员补全
+            showHintNow();
+          } else if (/[A-Za-z_]/.test(last)) {
+            // 输入标识符字符：首次弹出补全；已有补全列表时由 show-hint 自行更新
+            if (!cm.state.completionActive) showHintNow();
+          }
+        }
+      }
+    });
+
+    state.cm.on('cursorActivity', onCursorActivity);
+    state.cm.on('blur', function () { hidePopup(); });
+    state.cm.on('endCompletion', function () { });
+
+    var saved = loadSavedScript();
+    if (saved) state.cm.setValue(saved);
+  }
+
+  function setScriptName(name) {
+    state.scriptName = name || '未命名脚本.py';
+    $('script-name').textContent = state.scriptName;
+    $('script-name').title = state.currentPath || state.scriptName;
+  }
+  function markModified(flag) {
+    var m = $('script-modified');
+    if (flag) m.classList.remove('hidden'); else m.classList.add('hidden');
+  }
+
+  var STORAGE_KEY = 'bookedit_ide_script';
+  function loadSavedScript() {
+    try { return window.localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
+  }
+  var sessionSaveTimer = null;
+  function saveScriptSoon() {
+    clearTimeout(state.saveTimer);
+    state.saveTimer = setTimeout(function () {
+      try { window.localStorage.setItem(STORAGE_KEY, state.cm.getValue()); } catch (e) { /* 忽略 */ }
+    }, 300);
+    // 同时把会话保存到后端（窗口关闭后重新打开、重启 calibre 都能恢复）
+    clearTimeout(sessionSaveTimer);
+    sessionSaveTimer = setTimeout(function () {
+      if (!state.bridge || !state.cm) return;
+      bcall('save_last_script', state.cm.getValue(), state.scriptName,
+            state.lineWrapping ? '1' : '0', state.currentPath).catch(function () { });
+    }, 400);
+  }
+
+  /* 把一段脚本载入编辑器（不标记修改） */
+  function applyLoadedScript(code, name, path) {
+    state.currentPath = path || '';
+    state.cm.setValue(code || '');
+    state.cm.clearHistory();
+    state.cm.setCursor(0, 0);
+    setScriptName(name || '未命名脚本.py');
+    markModified(false);
+    saveScriptSoon();
+  }
+
+  /* 在光标处插入代码。
+   * 按要求：不再自动在插入内容前面加换行（以前只要光标所在行有内容就会
+   * 多出一个 '\n'，用户反馈双击函数库插入后“凭空多了一行”）。
+   * 现在只把代码原样插在光标位置，需不需要换行由用户自己把光标移到目标行。
+   */
+  function insertIntoEditor(code) {
+    if (!code) return;
+    var cm = state.cm;
+    cm.replaceSelection(code, 'end');
+    cm.focus();
+  }
+
+  /* ======================== 自动换行 ======================== */
+  function setLineWrapping(on, silent) {
+    state.lineWrapping = !!on;
+    if (state.cm) state.cm.setOption('lineWrapping', !!on);
+    var b = $('btn-wrap');
+    if (b) b.classList.toggle('active-off', !on);
+    if (!silent) {
+      showToast(on ? '已开启自动换行' : '已关闭自动换行');
+      saveScriptSoon();
+    }
+  }
+  function toggleLineWrapping() {
+    setLineWrapping(!state.lineWrapping, false);
+  }
+
+  /* ======================== 脚本文件：保存 / 导入 ======================== */
+  function saveScriptToFile() {
+    if (!state.bridge) { showToast('后端尚未连接'); return; }
+    var code = state.cm.getValue();
+    var suggested = state.scriptName || '未命名脚本.py';
+    if (state.currentPath) {
+      // 已关联本地文件：直接覆盖保存
+      bcall('save_script_file', state.currentPath, code).then(function (res) {
+        if (!res || !res.ok) { showToast('保存失败：' + ((res && res.error) || '未知错误'), 'warn'); return; }
+        state.currentPath = res.path || state.currentPath;
+        setScriptName(res.name || suggested);
+        markModified(false);
+        saveScriptSoon();
+        showToast('已保存到 ' + res.path);
+      }).catch(function (e) { showToast('保存失败：' + e, 'warn'); });
+      return;
+    }
+    bcall('export_script_dialog', code, suggested).then(function (res) {
+      if (!res || res.cancelled) return;
+      if (!res.ok) { showToast('保存失败：' + ((res && res.error) || '未知错误'), 'warn'); return; }
+      state.currentPath = res.path || '';
+      setScriptName(res.name || suggested);
+      markModified(false);
+      saveScriptSoon();
+      showToast('已保存到 ' + res.path);
+    }).catch(function (e) { showToast('保存失败：' + e, 'warn'); });
+  }
+
+  function importScriptFile() {
+    if (!state.bridge) { showToast('后端尚未连接'); return; }
+    bcall('import_script_dialog').then(function (res) {
+      if (!res || res.cancelled) return;
+      if (!res.ok) { showToast('导入失败：' + ((res && res.error) || '未知错误'), 'warn'); return; }
+      applyLoadedScript(res.code || '', res.name || '导入的脚本.py', res.path || '');
+      showToast('已导入 ' + (res.path || res.name));
+    }).catch(function (e) { showToast('导入失败：' + e, 'warn'); });
+  }
+
+  /* ======================== 代码补全 ======================== */
+  /* 立刻弹出补全列表。
+   * 注意：不能依赖 setTimeout 延迟触发 —— 在 QtWebEngine 中，窗口失焦时
+   * 计时器会被节流（可能延迟 1 秒以上），补全弹出会明显变慢。
+   * inputRead 事件由 CodeMirror 的 signalLater 在当前 operation 结束后发出，
+   * 此时同步调用 showHint 是安全的。 */
+  function showHintNow() {
+    if (!state.cm || state.cm.somethingSelected()) return;
+    try {
+      state.cm.showHint({ hint: ideHint, completeSingle: false });
+    } catch (e) { console.error('showHint 出错', e); }
+  }
+
+  function scheduleHint(delay) {
+    clearTimeout(state.hintTimer);
+    if (!delay) { showHintNow(); return; }
+    state.hintTimer = setTimeout(showHintNow, delay);
+  }
+
+  function makeHintItem(text, title, docName, kind) {
+    return {
+      text: text,
+      displayText: text,
+      title: title || '',
+      docName: docName || '',
+      kind: kind || '',
+      render: function (elt, data, cur) {
+        var nameSpan = document.createElement('span');
+        nameSpan.className = 'hint-name';
+        nameSpan.textContent = cur.text;
+        elt.appendChild(nameSpan);
+        if (cur.kind) {
+          var k = document.createElement('span');
+          k.className = 'hint-kind';
+          k.textContent = cur.kind;
+          elt.appendChild(k);
+        }
+        if (cur.title) {
+          var t = document.createElement('span');
+          t.className = 'hint-title';
+          t.textContent = cur.title;
+          elt.appendChild(t);
+        }
+      }
+    };
+  }
+
+  function ideHint(cm, options) {
+    var cur = cm.getCursor();
+    var line = cm.getLine(cur.line);
+    var before = line.slice(0, cur.ch);
+    var token = cm.getTokenAt(cur, true);
+    if (token && token.type && (token.type.indexOf('comment') >= 0 || token.type.indexOf('string') >= 0)) {
+      return null;
+    }
+
+    // 1) 命名空间成员补全：book.xxx
+    var mAttr = /([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*([A-Za-z0-9_]*)$/.exec(before);
+    if (mAttr && state.groupsById[mAttr[1]]) {
+      var g = state.groupsById[mAttr[1]];
+      var prefixAttr = mAttr[2].toLowerCase();
+      var fromAttr = CodeMirror.Pos(cur.line, cur.ch - prefixAttr.length);
+      var listAttr = [];
+      g.functions.forEach(function (f) {
+        var memberLow = f.member.toLowerCase();
+        if (prefixAttr && memberLow.indexOf(prefixAttr) !== 0 && memberLow.indexOf(prefixAttr) < 0) return;
+        listAttr.push(makeHintItem(f.member, f.title || '', f.name, ''));
+      });
+      listAttr.sort(function (a, b) {
+        var sa = a.text.toLowerCase().indexOf(prefixAttr) === 0 ? 0 : 1;
+        var sb = b.text.toLowerCase().indexOf(prefixAttr) === 0 ? 0 : 1;
+        if (sa !== sb) return sa - sb;
+        return a.text < b.text ? -1 : (a.text > b.text ? 1 : 0);
+      });
+      listAttr = listAttr.slice(0, 100);
+      if (!listAttr.length) return null;
+      return { list: listAttr, from: fromAttr, to: cur };
+    }
+    // 点在未知命名空间之后 → 不补全
+    if (/\.\s*$/.test(before)) return null;
+
+    // 2) 顶层补全：内置完整名 + 用户函数 + Python 关键字
+    var mTop = /([A-Za-z_][A-Za-z0-9_]*)$/.exec(before);
+    var prefix = mTop ? mTop[1] : '';
+    var prefixLow = prefix.toLowerCase();
+    var fromTop = CodeMirror.Pos(cur.line, cur.ch - prefix.length);
+    var listTop = [];
+
+    state.allFuncs.forEach(function (f) {
+      var nameLow = f.name.toLowerCase();
+      var memberLow = (f.member || '').toLowerCase();
+      var score;
+      if (!prefixLow) score = 0;
+      else if (nameLow.indexOf(prefixLow) === 0) score = 0;
+      else if (memberLow.indexOf(prefixLow) === 0) score = 1;
+      else if (nameLow.indexOf(prefixLow) >= 0) score = 2;
+      else return;
+      listTop.push({ score: score, name: nameLow, item: makeHintItem(f.name, f.title || '', f.name, '') });
+    });
+    (state.catalog && state.catalog.user_functions || []).forEach(function (u) {
+      var nameLow = u.name.toLowerCase();
+      var score;
+      if (!prefixLow) score = 3;
+      else if (nameLow.indexOf(prefixLow) === 0) score = 0;
+      else if (nameLow.indexOf(prefixLow) >= 0) score = 2;
+      else return;
+      listTop.push({ score: score, name: nameLow, item: makeHintItem(u.name, u.summary || '我的函数', u.name, '') });
+    });
+    if (prefixLow) {
+      PY_KEYWORDS.forEach(function (kw) {
+        if (kw.toLowerCase().indexOf(prefixLow) === 0) {
+          listTop.push({ score: 4, name: kw, item: makeHintItem(kw, '', '', '关键字') });
+        }
+      });
+    }
+    if (!listTop.length) return null;
+
+    listTop.sort(function (a, b) {
+      if (a.score !== b.score) return a.score - b.score;
+      return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+    });
+    var list = listTop.slice(0, 90).map(function (x) { return x.item; });
+    return { list: list, from: fromTop, to: cur };
+  }
+
+  /* 补全列表导航时更新文档面板 */
+  function showDocForActiveHint() {
+    var cm = state.cm;
+    if (!cm || !cm.state || !cm.state.completionActive) return;
+    var ca = cm.state.completionActive;
+    if (!ca.widget || !ca.data) return;
+    var idx = ca.widget.selectedHint;
+    if (idx === undefined || idx === null) return;
+    var item = ca.data.list[idx];
+    if (item && item.docName) {
+      showDocInPanel(item.docName);
+    }
+  }
+
+  /* ======================== 光标停留文档弹窗 ======================== */
+  function wordAtCursor() {
+    var cm = state.cm;
+    if (!cm) return null;
+    var cur = cm.getCursor();
+    var line = cm.getLine(cur.line);
+    if (!line) return null;
+    var ch = cur.ch;
+    var wend = ch;
+    while (wend < line.length && /[A-Za-z0-9_]/.test(line.charAt(wend))) wend++;
+    var wstart = ch;
+    while (wstart > 0 && /[A-Za-z0-9_]/.test(line.charAt(wstart - 1))) wstart--;
+    var word = line.slice(wstart, wend);
+    if (!word) return null;
+
+    var i = wstart - 1;
+    while (i >= 0 && (line.charAt(i) === ' ' || line.charAt(i) === '\t')) i--;
+    if (i >= 0 && line.charAt(i) === '.') {
+      var j = i - 1;
+      while (j >= 0 && (line.charAt(j) === ' ' || line.charAt(j) === '\t')) j--;
+      var nsEnd = j + 1;
+      while (j >= 0 && /[A-Za-z0-9_]/.test(line.charAt(j))) j--;
+      var ns = line.slice(j + 1, nsEnd);
+      var full = ns + '.' + word;
+      if (state.funcByName[full]) return full;
+    }
+    if (state.userNames[word]) return word;
+    return null;
+  }
+
+  function onCursorActivity() {
+    clearTimeout(state.popupTimer);
+    hidePopup();
+    state.popupTimer = setTimeout(function () {
+      if (!state.cm.hasFocus()) return;
+      if (state.cm.state && state.cm.state.completionActive) return;
+      var name = wordAtCursor();
+      if (!name) { state.popupName = null; return; }
+      if (state.popupName === name && !$('doc-popup').classList.contains('hidden')) return;
+      getDoc(name).then(function (doc) {
+        if (!doc || doc.error) return;
+        if (wordAtCursor() !== name) return;
+        state.popupName = name;
+        showPopup(doc);
+        showDocInPanel(name);
+        markSelectedFunction(name);
+      });
+    }, 350);
+  }
+
+  function hidePopup() {
+    var p = $('doc-popup');
+    if (p) p.classList.add('hidden');
+  }
+
+  function showPopup(doc) {
+    var popup = $('doc-popup');
+    clear(popup);
+    var head = el('div', 'dp-head');
+    head.appendChild(el('span', 'dp-title', doc.title || doc.name));
+    if (doc.group_title) head.appendChild(el('span', 'dp-group', doc.group_title));
+    if (doc.modifies) head.appendChild(el('span', 'dp-warn', '⚠ 会修改书籍'));
+    popup.appendChild(head);
+    popup.appendChild(el('div', 'dp-sig', doc.signature || ''));
+    popup.appendChild(el('div', 'dp-summary', doc.summary || ''));
+    if (doc.details && doc.details !== doc.summary) {
+      var more = doc.details;
+      if (more.length > 240) more = more.slice(0, 240) + '…';
+      popup.appendChild(el('div', 'dp-more', more));
+    }
+    popup.classList.remove('hidden');
+
+    // 定位：光标下方，放不下则放到上方
+    var cm = state.cm;
+    var coords = cm.cursorCoords(null, 'local');
+    var rect = cm.getWrapperElement().getBoundingClientRect();
+    var pw = popup.offsetWidth;
+    var ph = popup.offsetHeight;
+    var x = rect.left + coords.left + 16;
+    var y = rect.top + coords.bottom + 8;
+    if (x + pw > window.innerWidth - 8) x = window.innerWidth - pw - 8;
+    if (x < 4) x = 4;
+    if (y + ph > window.innerHeight - 26) y = rect.top + coords.top - ph - 8;
+    if (y < 4) y = 4;
+    popup.style.left = Math.round(x) + 'px';
+    popup.style.top = Math.round(y) + 'px';
+  }
+
+  /* ======================== 运行与控制台 ======================== */
+  function switchConsoleTab(name) {
+    var tabs = document.querySelectorAll('.ctab');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab') === name);
+    }
+    var panes = document.querySelectorAll('.console-pane');
+    for (var j = 0; j < panes.length; j++) {
+      panes[j].classList.toggle('active', panes[j].id === 'console-' + name);
+    }
+  }
+
+  function setRunning(flag) {
+    state.running = flag;
+    var b = $('btn-run');
+    b.disabled = flag;
+    b.textContent = flag ? '运行中…' : '▶ 运行';
+  }
+
+  function runScript() {
+    if (!state.bridge) { showToast('后端尚未连接'); return; }
+    if (state.running) return;
+    var code = state.cm.getValue();
+    state.runSeq += 1;
+    state.currentRunId = String(state.runSeq);
+    setRunning(true);
+    var info = $('console-info');
+    info.className = 'console-info';
+    info.textContent = '运行中…';
+    bcall('run_code', code, state.currentRunId).catch(function (e) {
+      onRunFinished({ id: state.currentRunId, ok: false, stdout: '', result: '', error: String(e), traceback: '', duration: 0, warnings: [] });
+    });
+  }
+
+  function onRunFinished(payload) {
+    if (!payload) return;
+    if (state.currentRunId && payload.id !== undefined && String(payload.id) !== String(state.currentRunId)) return;
+    setRunning(false);
+
+    var out = payload.stdout || '';
+    if (payload.warnings && payload.warnings.length) {
+      var ws = payload.warnings.map(function (w) { return '[提示] ' + w; }).join('\n');
+      out = out ? (out + (out.slice(-1) === '\n' ? '' : '\n') + ws) : ws;
+    }
+    $('console-out').textContent = out;
+    $('console-result').textContent = payload.result || '';
+    var errText = '';
+    if (!payload.ok) {
+      if (payload.error) errText += payload.error;
+      if (payload.traceback) errText += (errText ? '\n\n' : '') + payload.traceback;
+      if (payload.stderr) errText += '\n\n' + payload.stderr;
+    } else if (payload.stderr) {
+      errText = payload.stderr;
+    }
+    $('console-error').textContent = errText;
+
+    var info = $('console-info');
+    var dur = (typeof payload.duration === 'number') ? (' ' + payload.duration.toFixed(2) + 's') : '';
+
+    // 标签上的错误/结果徽标
+    var errTab = document.querySelector('.ctab[data-tab="error"]');
+    var resTab = document.querySelector('.ctab[data-tab="result"]');
+    errTab.textContent = '错误';
+    resTab.textContent = '结果';
+    if (!payload.ok) {
+      info.className = 'console-info fail';
+      info.textContent = (payload.stopped ? '⏹ 调试已停止' : '✗ 执行失败') + dur;
+      if (errText && !payload.stopped) errTab.appendChild(el('span', 'ctab-badge', '!'));
+      if (!payload.stopped) switchConsoleTab('error');
+    } else {
+      info.className = 'console-info ok';
+      info.textContent = '✓ 执行成功' + dur;
+      if (payload.result) resTab.appendChild(el('span', 'ctab-badge', '•'));
+      if (payload.result) switchConsoleTab('result');
+      else switchConsoleTab('out');
+    }
+  }
+
+  function clearConsole() {
+    $('console-out').textContent = '';
+    $('console-result').textContent = '';
+    $('console-error').textContent = '';
+    $('console-info').textContent = '';
+    $('console-info').className = 'console-info';
+  }
+
+  /* ======================== 元素审查 ======================== */
+  function startPick() {
+    if (!state.bridge) { showToast('后端尚未连接'); return; }
+    if (state.picking) return;
+    state.picking = true;
+    $('pick-bar').classList.remove('hidden');
+    $('btn-pick').classList.add('active');
+    $('pick-bar').querySelector('.pick-text').textContent = '正在拾取 bookedit 中的控件…… 将鼠标移到目标控件上并单击；按 Esc 或点击「取消」退出';
+    bcall('start_pick').then(function (res) {
+      if (res && res.ok === false) {
+        state.picking = false;
+        hidePickBar();
+        showToast('无法开始拾取：' + (res.error || '未知错误'));
+      }
+    }).catch(function (e) {
+      state.picking = false;
+      hidePickBar();
+      showToast('无法开始拾取：' + e);
+    });
+  }
+
+  function cancelPick() {
+    if (!state.bridge) return;
+    bcall('cancel_pick').catch(function () { });
+  }
+
+  function hidePickBar() {
+    $('pick-bar').classList.add('hidden');
+    $('btn-pick').classList.remove('active');
+  }
+
+  function onPickHover(payload) {
+    if (!state.picking || !payload || !payload.element) return;
+    var e = payload.element;
+    var text = '悬停：' + e['class'];
+    if (e.text) text += '  「' + String(e.text).slice(0, 30) + '」';
+    text += '  →  ' + e.selector;
+    var node = $('pick-bar').querySelector('.pick-text');
+    if (node) node.textContent = text + '   （单击选中，Esc 或右键取消）';
+  }
+
+  function onPickFinished(payload) {
+    state.picking = false;
+    hidePickBar();
+    if (!payload || payload.cancelled || !payload.element) {
+      return;
+    }
+    state.pickedElement = payload.element;
+    renderInspectElement(payload.element);
+    $('inspect-overlay').classList.remove('hidden');
+  }
+
+  function renderInspectElement(e) {
+    $('ip-empty').classList.add('hidden');
+    $('ip-element').classList.remove('hidden');
+    $('ip-sub').textContent = e['class'] + (e.text ? '  「' + String(e.text).slice(0, 24) + '」' : '');
+
+    var grid = $('ip-grid');
+    clear(grid);
+    function row(k, v, hl) {
+      if (v === undefined || v === null || v === '') return;
+      grid.appendChild(el('span', 'k', k));
+      grid.appendChild(el('span', 'v' + (hl ? ' hl' : ''), String(v)));
+    }
+    row('类名', e['class'], true);
+    row('对象名', e.objectName);
+    row('文本', e.text);
+    row('当前值', e.value);
+    row('提示', e.tooltip);
+    row('窗口', e.window);
+    row('类型', e.kind);
+    if (e.action) row('动作', 'sid=' + (e.action.sid || '') + '  文本=' + (e.action.text || ''));
+    row('几何', e.geometry ? e.geometry.join(', ') : '');
+    row('状态', (e.enabled ? '可用' : '已禁用') + ' / ' + (e.visible ? '可见' : '不可见'));
+    row('路径', e.path);
+
+    $('ip-selector').value = e.selector || '';
+
+    var chips = $('ip-selectors');
+    clear(chips);
+    (e.selectors || []).forEach(function (s) {
+      var chip = el('span', 'ip-chip' + (s.selector === e.selector ? ' active' : ''), s.label + '：' + s.selector);
+      chip.title = '使用该选择器';
+      chip.addEventListener('click', function () {
+        $('ip-selector').value = s.selector;
+        var all = chips.querySelectorAll('.ip-chip');
+        for (var i = 0; i < all.length; i++) all[i].classList.remove('active');
+        chip.classList.add('active');
+      });
+      chips.appendChild(chip);
+    });
+
+    // 默认动作：按钮/动作 → click；输入控件 → set_text；其它 → focus
+    var actionSel = $('ip-action');
+    if (e.kind === 'input') actionSel.value = 'set_text';
+    else if (e.kind === 'check') actionSel.value = 'click';
+    else if (e.kind === 'action' || e.kind === 'button') actionSel.value = 'click';
+    else actionSel.value = 'focus';
+    $('ip-arg').value = e.kind === 'input' ? (e.value || '') : '';
+    updateInspectArgUI();
+    $('ip-result').textContent = '';
+    $('ip-result').className = '';
+  }
+
+  function updateInspectArgUI() {
+    var action = $('ip-action').value;
+    var argField = $('ip-arg-field');
+    var keyChips = $('ip-key-chips');
+    clear(keyChips);
+    var argInput = $('ip-arg');
+    if (action === 'click' || action === 'trigger' || action === 'focus') {
+      argField.classList.add('hidden');
+      keyChips.classList.add('hidden');
+      return;
+    }
+    argField.classList.remove('hidden');
+    if (action === 'send_key') {
+      argInput.placeholder = '按键序列，例如 Ctrl+S';
+      keyChips.classList.remove('hidden');
+      ['Ctrl+S', 'Ctrl+Z', 'Ctrl+Y', 'Ctrl+F', 'Ctrl+T', 'F5', 'F7', 'Alt+F7',
+       'Return', 'Tab', 'Escape', 'Up', 'Down', 'Left', 'Right', 'Backspace', 'Delete'].forEach(function (k) {
+        var chip = el('span', 'ip-chip', k);
+        chip.addEventListener('click', function () { argInput.value = k; });
+        keyChips.appendChild(chip);
+      });
+    } else if (action === 'set_checked') {
+      argInput.placeholder = 'true 或 false';
+      keyChips.classList.remove('hidden');
+      ['true', 'false'].forEach(function (k) {
+        var chip = el('span', 'ip-chip', k);
+        chip.addEventListener('click', function () { argInput.value = k; });
+        keyChips.appendChild(chip);
+      });
+    } else {
+      argInput.placeholder = action === 'set_text' ? '要设置的文本' : '要键入的文本';
+      keyChips.classList.add('hidden');
+    }
+  }
+
+  function inspectResult(text, ok) {
+    var node = $('ip-result');
+    node.textContent = text;
+    node.className = ok ? 'ok' : 'fail';
+  }
+
+  function inspectRunAction() {
+    var sel = $('ip-selector').value.trim();
+    var action = $('ip-action').value;
+    var arg = $('ip-arg').value;
+    if (!sel) { inspectResult('请输入选择器', false); return; }
+    bcall('do_action', sel, action, arg).then(function (res) {
+      if (res && res.ok) inspectResult('✓ ' + (res.detail || '已执行'), true);
+      else inspectResult('✗ ' + ((res && res.error) || '执行失败'), false);
+    }).catch(function (e) {
+      inspectResult('✗ ' + e, false);
+    });
+  }
+
+  function inspectInsertCode() {
+    var sel = $('ip-selector').value.trim();
+    var action = $('ip-action').value;
+    var arg = $('ip-arg').value;
+    if (!sel) { showToast('请先拾取控件或填写选择器'); return; }
+    var selLit = JSON.stringify(sel);
+    var code;
+    if (action === 'click') code = 'inspect.click(' + selLit + ')';
+    else if (action === 'trigger') code = 'inspect.trigger(' + selLit + ')';
+    else if (action === 'set_text') code = 'inspect.set_text(' + selLit + ', ' + JSON.stringify(arg) + ')';
+    else if (action === 'type_text') code = 'inspect.type_text(' + selLit + ', ' + JSON.stringify(arg) + ')';
+    else if (action === 'send_key') code = 'inspect.send_key(' + selLit + ', ' + JSON.stringify(arg) + ')';
+    else if (action === 'set_checked') {
+      var truthy = /^(true|1|yes|on|是|真)$/i.test(String(arg).trim());
+      code = 'inspect.set_checked(' + selLit + ', ' + (truthy ? 'True' : 'False') + ')';
+    }
+    else if (action === 'focus') code = 'inspect.focus(' + selLit + ')';
+    else return;
+    insertIntoEditor(code);
+    showToast('已插入代码到编辑器');
+  }
+
+  function closeInspect() {
+    $('inspect-overlay').classList.add('hidden');
+  }
+
+  /* ======================== 我的函数 ======================== */
+  function openModal(opts) {
+    $('modal-title').textContent = opts.title || '';
+    var fieldsRoot = $('modal-fields');
+    clear(fieldsRoot);
+    var inputs = {};
+    (opts.fields || []).forEach(function (f) {
+      var wrap = el('div', 'mfield');
+      wrap.appendChild(el('label', null, f.label || f.key));
+      var input = (f.type === 'textarea') ? document.createElement('textarea') : document.createElement('input');
+      if (f.type !== 'textarea') input.type = f.type || 'text';
+      input.value = f.value || '';
+      if (f.placeholder) input.placeholder = f.placeholder;
+      input.spellcheck = false;
+      wrap.appendChild(input);
+      if (f.hint) wrap.appendChild(el('div', 'mhint', f.hint));
+      fieldsRoot.appendChild(wrap);
+      inputs[f.key] = input;
+    });
+    var errNode = $('modal-error');
+    errNode.classList.add('hidden');
+    errNode.textContent = '';
+    $('modal-ok').textContent = opts.okText || '确定';
+    $('modal-ok').disabled = false;
+    $('modal-mask').classList.remove('hidden');
+    state.modal = { opts: opts, inputs: inputs };
+    var first = fieldsRoot.querySelector('input, textarea');
+    if (first) { first.focus(); if (first.select) first.select(); }
+  }
+
+  function closeModal() {
+    $('modal-mask').classList.add('hidden');
+    state.modal = null;
+  }
+
+  function showModalError(msg) {
+    var n = $('modal-error');
+    n.textContent = msg;
+    n.classList.remove('hidden');
+  }
+
+  function confirmModal() {
+    if (!state.modal) return;
+    var m = state.modal;
+    var vals = {};
+    Object.keys(m.inputs).forEach(function (k) { vals[k] = m.inputs[k].value; });
+    var res;
+    try {
+      res = m.opts.onOk ? m.opts.onOk(vals) : null;
+    } catch (e) {
+      showModalError(String(e));
+      return;
+    }
+    if (res && typeof res.then === 'function') {
+      var okBtn = $('modal-ok');
+      okBtn.disabled = true;
+      res.then(function (err) {
+        okBtn.disabled = false;
+        if (err) showModalError(String(err)); else closeModal();
+      }, function (e) {
+        okBtn.disabled = false;
+        showModalError(String(e));
+      });
+    } else if (res) {
+      showModalError(String(res));
+    } else {
+      closeModal();
+    }
+  }
+
+  function newUserFunction() {
+    openModal({
+      title: '新建用户函数',
+      fields: [
+        { key: 'name', label: '函数名称', type: 'text', value: '', placeholder: '例如 my_helper',
+          hint: '只能包含字母、数字、下划线，且不能以数字开头；脚本中必须有同名顶层 def' },
+        { key: 'desc', label: '中文描述', type: 'textarea', value: '', placeholder: '这个函数做什么（会显示在函数库中）' }
+      ],
+      okText: '创建',
+      onOk: function (vals) {
+        var name = vals.name.trim();
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || name.indexOf('__') === 0) {
+          return '函数名不合法：只能包含字母、数字、下划线，不能以数字或双下划线开头';
+        }
+        if (state.userNames[name]) {
+          return '已存在同名用户函数：' + name + '（可在左侧「我的函数」中点击 ✎ 编辑它）';
+        }
+        var desc = vals.desc.trim() || '用户自定义函数';
+        var tpl = 'def ' + name + '(*args, **kwargs):\n' +
+          '    """' + desc.replace(/"""/g, '\'\'\'') + '"""\n' +
+          '    # 在这里编写你的函数（可直接调用 book / files / editor / ui / inspect / preview / toc / check / polish / text / app 下的函数）\n' +
+          '    return None\n';
+        state.cm.setValue(tpl);
+        state.cm.clearHistory();
+        state.currentPath = '';
+        setScriptName(name + '.py');
+        markModified(false);
+        saveScriptSoon();
+        showToast('已载入模板：写完函数后点击「把当前脚本存为我的函数」');
+        return null;
+      }
+    });
+  }
+
+  function saveCurrentAsFunction() {
+    var code = state.cm.getValue();
+    if (!code.trim()) { showToast('编辑器里没有脚本内容'); return; }
+    var m = /^def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/m.exec(code);
+    var suggested = m ? m[1] : '';
+    var currentName = ($('script-name').textContent || '').replace(/\.py$/, '');
+    if (!suggested && /^[A-Za-z_][A-Za-z0-9_]*$/.test(currentName)) suggested = currentName;
+
+    openModal({
+      title: '保存为我的函数',
+      fields: [
+        { key: 'name', label: '函数名称', type: 'text', value: suggested, placeholder: '例如 my_helper',
+          hint: '用户函数的名称；脚本中必须包含同名顶层 def（否则保存后无法在脚本中直接调用）' },
+        { key: 'desc', label: '中文描述', type: 'textarea', value: '', placeholder: '这个函数做什么（会显示在函数库中）' }
+      ],
+      okText: '保存',
+      onOk: function (vals) {
+        var name = vals.name.trim();
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || name.indexOf('__') === 0) {
+          return '函数名不合法：只能包含字母、数字、下划线，不能以数字或双下划线开头';
+        }
+        var desc = vals.desc.trim();
+        return bcall('save_user_function', name, code, desc).then(function (res) {
+          if (!res || !res.ok) return (res && res.error) || '保存失败';
+          return refreshCatalog().then(function () {
+            setScriptName(name + '.py');
+            markModified(false);
+            showToast(res.warning ? ('已保存，但：' + res.warning) : '已保存到「我的函数」', res.warning ? 'warn' : '');
+            return null;
+          });
+        });
+      }
+    });
+  }
+
+  function editUserFunction(name) {
+    bcall('read_user_function', name).then(function (res) {
+      if (!res || !res.ok) { showToast('读取失败：' + ((res && res.error) || '')); return; }
+      state.cm.setValue(res.code);
+      state.cm.clearHistory();
+      state.currentPath = '';
+      setScriptName(name + '.py');
+      markModified(false);
+      saveScriptSoon();
+      showToast('已载入用户函数 ' + name + '，修改后点击「存为我的函数」覆盖保存');
+    });
+  }
+
+  function deleteUserFunction(name) {
+    openModal({
+      title: '删除用户函数',
+      fields: [],
+      okText: '删除',
+      onOk: function () {
+        return bcall('delete_user_function', name).then(function (res) {
+          if (!res || !res.ok) return (res && res.error) || '删除失败';
+          return refreshCatalog().then(function () {
+            showToast('已删除用户函数 ' + name);
+            return null;
+          });
+        });
+      }
+    });
+    // 在字段区显示提示文字
+    var fieldsRoot = $('modal-fields');
+    fieldsRoot.appendChild(el('div', 'doc-details', '确定要删除用户函数「' + name + '」吗？此操作不可撤销。'));
+  }
+
+  /* ======================== 示例 ======================== */
+  function loadSamples() {
+    return bcall('get_samples').then(function (res) {
+      state.samples = (res && res.samples) || [];
+      renderSamplesMenu();
+    }).catch(function () { state.samples = []; renderSamplesMenu(); });
+  }
+
+  function renderSamplesMenu() {
+    var menu = $('samples-menu');
+    clear(menu);
+    if (!state.samples.length) {
+      menu.appendChild(el('div', 'menu-item', '（无示例）'));
+      return;
+    }
+    state.samples.forEach(function (s) {
+      var item = el('div', 'menu-item');
+      item.appendChild(el('div', 'mi-title', s.title || s.id));
+      if (s.description) item.appendChild(el('div', 'mi-desc', s.description));
+      item.addEventListener('click', function () {
+        menu.classList.add('hidden');
+        applyLoadedScript(s.code || '', '示例：' + (s.title || s.id), '');
+        state.cm.focus();
+      });
+      menu.appendChild(item);
+    });
+  }
+
+  /* ======================== 状态轮询 ======================== */
+  function pollState() {
+    if (!state.bridge) return;
+    bcall('get_state').then(function (st) {
+      if (st) applyState(st);
+    }).catch(function () { });
+  }
+
+  function applyState(st) {
+    if (!st) return;
+    $('st-book').textContent = st.book_open ? ('📖 ' + (st.book_title || '（未命名）')) : '未打开书籍';
+    $('st-file').textContent = st.current_file ? ('编辑: ' + st.current_file) : '';
+    $('st-ver').textContent = st.calibre_version ? ('calibre ' + st.calibre_version) : '';
+  }
+
+  /* ======================== 新建脚本 ======================== */
+  function newScript() {
+    applyLoadedScript('# 新脚本\n# Ctrl+Enter 运行；在左侧函数库中查看可用函数\n\n', '未命名脚本.py', '');
+    state.cm.focus();
+  }
+
+  /* ======================== 事件绑定与启动 ======================== */
+  function bindEvents() {
+    $('btn-run').addEventListener('click', runScript);
+    $('btn-new').addEventListener('click', newScript);
+    $('btn-open').addEventListener('click', importScriptFile);
+    $('btn-save').addEventListener('click', saveScriptToFile);
+    $('btn-wrap').addEventListener('click', toggleLineWrapping);
+    $('btn-pick').addEventListener('click', function () {
+      if (state.picking) cancelPick(); else startPick();
+    });
+    $('btn-pick-cancel').addEventListener('click', cancelPick);
+    $('btn-refresh').addEventListener('click', function () {
+      refreshCatalog().then(function () { showToast('函数库已刷新'); });
+    });
+    $('btn-save-as-func').addEventListener('click', saveCurrentAsFunction);
+    $('btn-clear-console').addEventListener('click', clearConsole);
+
+    var tabs = document.querySelectorAll('.ctab');
+    for (var i = 0; i < tabs.length; i++) {
+      (function (tab) {
+        tab.addEventListener('click', function () { switchConsoleTab(tab.getAttribute('data-tab')); });
+      })(tabs[i]);
+    }
+
+    // 示例菜单
+    $('btn-samples').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      $('samples-menu').classList.toggle('hidden');
+    });
+    document.addEventListener('click', function (ev) {
+      var menu = $('samples-menu');
+      if (!menu.classList.contains('hidden') && !menu.contains(ev.target) && ev.target !== $('btn-samples')) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    // 函数搜索
+    $('func-search').addEventListener('input', function () { renderTree(); });
+
+    // 审查元素面板
+    $('ip-close').addEventListener('click', closeInspect);
+    $('ip-action').addEventListener('change', updateInspectArgUI);
+    $('ip-run').addEventListener('click', inspectRunAction);
+    $('ip-insert').addEventListener('click', inspectInsertCode);
+
+    // 模态框
+    $('modal-ok').addEventListener('click', confirmModal);
+    $('modal-cancel').addEventListener('click', closeModal);
+    $('modal-mask').addEventListener('mousedown', function (ev) {
+      if (ev.target === $('modal-mask')) closeModal();
+    });
+
+    // 全局按键：Esc 关闭弹窗 / 模态框；补全列表导航时更新文档
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        if (state.modal) { closeModal(); ev.preventDefault(); return; }
+        if (!$('inspect-overlay').classList.contains('hidden')) { closeInspect(); return; }
+      }
+      if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown' || ev.key === 'PageUp' || ev.key === 'PageDown') {
+        setTimeout(showDocForActiveHint, 0);
+      }
+      if (ev.key === 'Enter' && state.modal) {
+        if (ev.target && ev.target.tagName === 'INPUT') { confirmModal(); ev.preventDefault(); }
+      }
+    }, true);
+
+    window.addEventListener('resize', hidePopup);
+  }
+
+  function init() {
+    // 测试/调试用钩子：暴露内部状态（不影响正常使用）
+    window.__ideState = function () { return state; };
+    window.__dbgHint = function (cm) { return ideHint(cm, {}); };
+    // 测试/脚本钩子：直接调用编辑器的内部操作
+    window.__ideDebug = {
+      setLineWrapping: setLineWrapping,
+      saveScript: saveScriptToFile,
+      importScript: importScriptFile,
+      insertIntoEditor: insertIntoEditor
+    };
+    window.addEventListener('error', function (ev) {
+      (window.__ideErrors = window.__ideErrors || []).push(String(ev.message || ev.error));
+    });
+    window.addEventListener('unhandledrejection', function (ev) {
+      (window.__ideErrors = window.__ideErrors || []).push('unhandledrejection: ' + String(ev.reason));
+    });
+    initEditor();
+    bindEvents();
+    renderWelcome();
+    setLineWrapping(state.lineWrapping, true);
+    setConnectionState('', '等待后端…');
+    connectBridge();
+    // 关闭窗口前尽量把会话写回后端（QWebChannel 调用与保存都是异步的，
+    // 窗口只是隐藏不会销毁，事件循环仍会处理这些消息）
+    window.__ideFlushSession = function () {
+      try {
+        if (state.bridge && state.cm) {
+          bcall('save_last_script', state.cm.getValue(), state.scriptName,
+                state.lineWrapping ? '1' : '0', state.currentPath).catch(function () { });
+        }
+      } catch (e) { }
+    };
+    window.addEventListener('beforeunload', function () { window.__ideFlushSession(); });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

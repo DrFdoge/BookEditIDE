@@ -1,0 +1,84 @@
+/* BookEdit IDE 深色语法高亮主题（Darcula 风格，适配 #1e2129 深色背景）
+ * Python mode 会输出以下 token 类型：
+ *   keyword / builtin / def / variable / variable-2 / property /
+ *   number / string / comment / operator / punctuation / meta / error
+ * 另外 IDE 自定义 overlay 会输出：
+ *   ide-func（函数库函数全名）/ ide-userfunc（我的函数）/ ide-ns（命名空间）
+ */
+.cm-s-bookedit.CodeMirror {
+  background: #1e2129;
+  color: #a9b7c6;
+}
+
+.cm-s-bookedit .CodeMirror-gutters {
+  background: #1a1d24;
+  border-right: 1px solid #2c313d;
+}
+.cm-s-bookedit .CodeMirror-linenumber { color: #5c6577; }
+.cm-s-bookedit .CodeMirror-guttermarker { color: #fff; }
+.cm-s-bookedit .CodeMirror-guttermarker-subtle { color: #5c6577; }
+
+/* 关键字（if / for / def / return / import ...） */
+.cm-s-bookedit span.cm-keyword { color: #cc7832; font-weight: 700; }
+.cm-s-bookedit span.cm-atom { color: #cc7832; }
+.cm-s-bookedit span.cm-def { color: #ffc66d; }
+
+/* 变量与标识符 */
+.cm-s-bookedit span.cm-variable { color: #a9b7c6; }
+.cm-s-bookedit span.cm-variable-2 { color: #94558d; }   /* self / cls */
+.cm-s-bookedit span.cm-variable-3,
+.cm-s-bookedit span.cm-type { color: #4ec9b0; }
+.cm-s-bookedit span.cm-property { color: #9876aa; }     /* 点号后的属性名 */
+.cm-s-bookedit span.cm-operator { color: #a9b7c6; }
+.cm-s-bookedit span.cm-punctuation { color: #a9b7c6; }
+.cm-s-bookedit span.cm-bracket { color: #cc7832; }
+
+/* 内置函数、装饰器、限定符 */
+.cm-s-bookedit span.cm-builtin { color: #8888c6; }
+.cm-s-bookedit span.cm-meta { color: #bbb529; }         /* 装饰器 @xxx */
+.cm-s-bookedit span.cm-qualifier { color: #bbb529; }
+
+/* 数字与字符串 */
+.cm-s-bookedit span.cm-number { color: #6897bb; }
+.cm-s-bookedit span.cm-string { color: #6a8759; }
+.cm-s-bookedit span.cm-string-2 { color: #6a8759; }
+
+/* 注释：斜体灰绿 */
+.cm-s-bookedit span.cm-comment { color: #7a828e; font-style: italic; }
+
+/* 标记语言（预留） */
+.cm-s-bookedit span.cm-tag { color: #e8bf6a; }
+.cm-s-bookedit span.cm-attribute { color: #bababa; }
+.cm-s-bookedit span.cm-link { color: #287bde; text-decoration: underline; }
+.cm-s-bookedit span.cm-quote { color: #6a8759; }
+.cm-s-bookedit span.cm-header { color: #b2ccd6; }
+.cm-s-bookedit span.cm-hr { color: #355c7d; }
+
+/* 错误 token：红色波浪下划线 */
+.cm-s-bookedit span.cm-error {
+  color: #ff6b6b;
+  text-decoration: underline wavy #ff6b6b;
+}
+
+/* IDE overlay：函数库函数 / 我的函数 / 命名空间 */
+.cm-s-bookedit span.cm-ide-func { color: #ffc66d; }
+.cm-s-bookedit span.cm-ide-userfunc { color: #b18cff; }
+.cm-s-bookedit span.cm-ide-ns { color: #56b6c2; }
+
+/* 匹配括号与选区 */
+.cm-s-bookedit .CodeMirror-matchingbracket {
+  color: #ffd479 !important;
+  text-decoration: underline;
+}
+.cm-s-bookedit .CodeMirror-nonmatchingbracket { color: #ff6b6b !important; }
+
+/* 补全列表（theme 类名为 bookedit） */
+.CodeMirror-hints.bookedit {
+  background: #262b36;
+  border: 1px solid #4a5268;
+  color: #cfd6e3;
+}
+.CodeMirror-hints.bookedit .CodeMirror-hint-active {
+  background: #2f5fa8;
+  color: #fff;
+}
