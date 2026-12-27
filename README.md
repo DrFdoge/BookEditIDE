@@ -22,6 +22,8 @@ bookedit 本体的函数与界面控件。
   bookedit_ide/user_functions/名称.py` + `.json`），之后在任何脚本里可直接调用；
   支持新建、编辑、删除
 
+![用户界面](./docs/images/main.png "用户界面")
+
 ## 安装
 
 ```bash
