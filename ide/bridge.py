@@ -11,6 +11,7 @@ JS <-> Python 桥接对象（QWebChannel）。
 
     get_catalog(cb)                         -> 函数库目录 JSON
     get_doc(name, cb)                       -> 单个函数的完整文档 JSON
+    get_module_members(name, cb)            -> 模块/命名空间/对象的成员列表 JSON
     run_code(code, run_id)                  -> 立即返回 {"ok": true}
     start_pick()                            -> 开始元素拾取
     cancel_pick()                           -> 取消元素拾取
@@ -21,7 +22,7 @@ JS <-> Python 桥接对象（QWebChannel）。
     read_user_function(name, cb)
     get_samples(cb)
     get_last_script(cb)                     -> 上次会话（脚本内容/名称/换行偏好）
-    save_last_script(code, name, wrap, path, cb)  -> 保存上次会话
+    save_last_script(code, name, wrap, path, indent_guides, cb)  -> 保存上次会话
     import_script_dialog(cb)                -> 文件对话框选择并读取脚本文件
     export_script_dialog(code, name, cb)    -> 文件对话框保存脚本文件
     open_script_file(path, cb) / save_script_file(path, code, cb)
@@ -98,6 +99,16 @@ class Bridge(QObject):
             return _dumps(catalog.get_doc(name))
         except Exception:
             return _dumps({'error': '读取函数文档失败：' + traceback.format_exc()})
+
+    @pyqtSlot(str, result=str)
+    def get_module_members(self, name):
+        """返回模块 / 内置命名空间 / 对象的成员列表（供导入模块后的补全）。"""
+        try:
+            return _dumps(catalog.get_module_members(name))
+        except Exception:
+            return _dumps({'ok': False, 'name': name,
+                           'error': '读取模块成员失败：' + traceback.format_exc(),
+                           'members': []})
 
     # ---- 脚本执行 ------------------------------------------------------
     @pyqtSlot(str, str, result=str)
@@ -306,12 +317,13 @@ class Bridge(QObject):
             return _dumps({'ok': False, 'code': '', 'name': '未命名脚本.py',
                            'line_wrapping': True, 'path': '', 'saved': ''})
 
-    @pyqtSlot(str, str, str, str, result=str)
-    def save_last_script(self, code, name, line_wrapping, path):
-        """保存上次会话（脚本内容、名称、换行偏好、关联文件路径）。"""
+    @pyqtSlot(str, str, str, str, str, result=str)
+    def save_last_script(self, code, name, line_wrapping, path, indent_guides):
+        """保存上次会话（脚本内容、名称、换行/缩进参考线偏好、关联文件路径）。"""
         try:
             scripts.save_last_script(code or '', name or '',
-                                     _truthy(line_wrapping), path or '')
+                                     _truthy(line_wrapping), path or '',
+                                     _truthy(indent_guides))
             return _dumps({'ok': True})
         except Exception:
             return _dumps({'ok': False, 'error': traceback.format_exc()})

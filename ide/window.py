@@ -273,7 +273,8 @@ class IdeWindow(QWidget):
                 '(function(){ try { var s = window.__ideState && window.__ideState();'
                 ' if (!s || !s.cm) return "";'
                 ' return JSON.stringify({code: s.cm.getValue(), name: s.scriptName || "",'
-                ' wrap: s.lineWrapping ? "1" : "0", path: s.currentPath || ""}); }'
+                ' wrap: s.lineWrapping ? "1" : "0", path: s.currentPath || "",'
+                ' indent: s.indentGuides ? "1" : "0"}); }'
                 ' catch (e) { return ""; } })()', _cb)
             QTimer.singleShot(2000, loop.quit)
             loop.exec_()
@@ -285,7 +286,8 @@ class IdeWindow(QWidget):
                 from . import scripts
                 scripts.save_last_script(
                     data.get('code') or '', data.get('name') or '',
-                    str(data.get('wrap', '1')) == '1', data.get('path') or '')
+                    str(data.get('wrap', '1')) == '1', data.get('path') or '',
+                    str(data.get('indent', '1')) == '1')
         except Exception:
             pass
 

@@ -57,6 +57,7 @@ def text_count(s):
 @function(
     'text.count_cjk', '统计中文字数',
     '统计一段文本中中文字符（汉字）的个数。',
+    details='使用正则匹配常用汉字（\\u4e00-\\u9fff）与扩展 A 区汉字（\\u3400-\\u4dbf）并计数；统计前会把参数转成 str。',
     signature='text.count_cjk(s: str) -> int',
     params=[Param('s', 'str', '要统计的文本。')],
     returns='汉字个数。',
@@ -72,6 +73,7 @@ def text_count_cjk(s):
 @function(
     'text.escape', 'HTML 转义',
     '把文本中的 & < > " 等字符转义为 HTML 实体。',
+    details='调用 html.escape 进行转义；quote=True（默认）同时把双引号和单引号转义为 &quot; / &#x27;。',
     signature='text.escape(s: str, quote: bool = True) -> str',
     params=[
         Param('s', 'str', '要转义的文本。'),
@@ -90,6 +92,7 @@ def text_escape(s, quote=True):
 @function(
     'text.unescape', 'HTML 反转义',
     '把 HTML 实体（如 &amp; &lt; &#20013;）还原为普通字符。',
+    details='调用 html.unescape，支持命名实体、十进制和十六进制数字实体。',
     signature='text.unescape(s: str) -> str',
     params=[Param('s', 'str', '包含 HTML 实体的文本。')],
     returns='反转义后的文本。',
@@ -132,6 +135,7 @@ def text_strip_tags(s, keep_whitespace=False):
 @function(
     'text.strip_scripts', '去除 script/style 块',
     '删除 HTML 中的 <script> 和 <style> 块（连同其内容）。',
+    details='使用不区分大小写的正则移除 <script> 与 <style> 标签及其内部内容，其他 HTML 文本保持原样。',
     signature='text.strip_scripts(s: str) -> str',
     params=[Param('s', 'str', 'HTML 文本。')],
     returns='删除后的文本。',
@@ -147,6 +151,7 @@ def text_strip_scripts(s):
 @function(
     'text.replace', '替换文本',
     '在文本中把 old 全部替换为 new（可选是否区分大小写、是否支持正则）。',
+    details='regex=False 时使用 str.replace（不支持正则）；regex=True 时使用 re.sub 并把 old 当作正则。count=0 表示替换全部。',
     signature='text.replace(s: str, old: str, new: str, regex: bool = False, count: int = 0) -> str',
     params=[
         Param('s', 'str', '原始文本。'),
@@ -171,6 +176,7 @@ def text_replace(s, old, new, regex=False, count=0):
 @function(
     'text.find_all', '查找所有匹配',
     '返回文本中某个模式的所有匹配（支持正则），并可选择是否区分大小写。',
+    details='使用 re.finditer 逐个返回匹配位置；regex=True 时 pattern 按正则解析，否则按普通文本转义；ignore_case 控制是否忽略大小写。',
     signature='text.find_all(s: str, pattern: str, regex: bool = False, ignore_case: bool = True) -> list[dict]',
     params=[
         Param('s', 'str', '原始文本。'),
@@ -227,6 +233,7 @@ def text_lines(s, keyword=None, start=None, end=None, as_string=True):
 @function(
     'text.normalize_space', '压缩空白',
     '把文本中连续的空白（空格、制表符、换行）压缩为单个空格，并去掉首尾空白。',
+    details='使用正则 \\s+ 把连续的空白字符替换为一个空格，并去除首尾空白。',
     signature='text.normalize_space(s: str) -> str',
     params=[Param('s', 'str', '原始文本。')],
     returns='压缩后的文本。',
@@ -242,6 +249,7 @@ def text_normalize_space(s):
 @function(
     'text.extract_cjk', '提取中文字符',
     '提取文本中所有的汉字（去除标点、数字、英文等）。',
+    details='用与 text.count_cjk 相同的汉字正则提取所有汉字并拼接成字符串，去掉标点、数字、英文与空白。',
     signature='text.extract_cjk(s: str) -> str',
     params=[Param('s', 'str', '原始文本。')],
     returns='只包含汉字的字符串。',

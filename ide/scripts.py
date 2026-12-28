@@ -51,10 +51,11 @@ def load_last_script():
     读取上次保存的会话。
 
     返回 ``{'ok': bool, 'code': str, 'name': str, 'line_wrapping': bool,
-    'path': str, 'saved': str}``；没有保存过时 ``ok=False``、``code=''``。
+    'indent_guides': bool, 'path': str, 'saved': str}``；没有保存过时 ``ok=False``、``code=''``。
     """
     default = {'ok': False, 'code': '', 'name': '未命名脚本.py',
-               'line_wrapping': True, 'path': '', 'saved': ''}
+               'line_wrapping': True, 'indent_guides': True,
+               'path': '', 'saved': ''}
     try:
         with io.open(session_path(), 'r', encoding='utf-8') as f:
             data = json.load(f)
@@ -65,6 +66,7 @@ def load_last_script():
                 'code': data.get('code') or '',
                 'name': data.get('name') or '未命名脚本.py',
                 'line_wrapping': bool(data.get('line_wrapping', True)),
+                'indent_guides': bool(data.get('indent_guides', True)),
                 'path': data.get('path') or '',
                 'saved': data.get('saved') or '',
             })
@@ -74,12 +76,13 @@ def load_last_script():
     return default
 
 
-def save_last_script(code, name='', line_wrapping=True, path=''):
+def save_last_script(code, name='', line_wrapping=True, path='', indent_guides=True):
     """保存当前会话（原子写入：先写临时文件再替换，避免写一半损坏）。"""
     data = {
         'code': code or '',
         'name': name or '未命名脚本.py',
         'line_wrapping': bool(line_wrapping),
+        'indent_guides': bool(indent_guides),
         'path': path or '',
         'saved': time.strftime('%Y-%m-%d %H:%M:%S'),
     }

@@ -52,10 +52,12 @@ def files_read(name):
 @function(
     'files.read_bytes', '读取书内文件字节',
     '以字节形式读取书内文件（适用于图片、字体等二进制文件）。',
+    details='按二进制读取，不做文本解码，适合图片、字体等非文本文件；文件不存在时抛出 IdeError。',
     signature='files.read_bytes(name: str) -> bytes',
     params=[Param('name', 'str', '书内文件名。')],
     returns='文件的原始字节。',
     returns_type='bytes',
+    raises='未打开书籍或书内文件不存在时抛出 IdeError。',
     example='raw = files.read_bytes("OEBPS/images/cover.jpg")\nprint(len(raw), "字节")',
     keywords=('读取', 'bytes', '二进制', '图片'),
 )
@@ -118,6 +120,7 @@ def files_write(name, text):
     ],
     returns='实际添加（或覆盖）后的书内文件名。',
     returns_type='str',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='files.add("OEBPS/chapter_new.xhtml", "<html><body><p>新章节</p></body></html>")',
     modifies=True,
     keywords=('添加', '新建', 'add', '文件'),
@@ -153,6 +156,7 @@ def files_add(name, content='', media_type=None, overwrite=False):
     params=[Param('names', 'str', '要删除的一个或多个书内文件名。')],
     returns='实际删除的文件名列表。',
     returns_type='list[str]',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='files.delete("OEBPS/old.xhtml")',
     modifies=True,
     keywords=('删除', 'delete', '移除'),
@@ -194,6 +198,7 @@ def files_delete(*names):
     ],
     returns='新的书内文件名。',
     returns_type='str',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='files.rename("OEBPS/ch1.xhtml", "OEBPS/chapter_01.xhtml")',
     modifies=True,
     keywords=('重命名', 'rename', '改名'),
@@ -228,10 +233,12 @@ def files_rename(old_name, new_name):
 @function(
     'files.mime_type', '文件媒体类型',
     '返回书内文件的 MIME 类型。',
+    details='读取容器 mime_map 中该文件的 MIME 类型；文件不存在时抛出 IdeError。',
     signature='files.mime_type(name: str) -> str',
     params=[Param('name', 'str', '书内文件名。')],
     returns='MIME 类型字符串，如 "application/xhtml+xml"。',
     returns_type='str',
+    raises='未打开书籍或书内文件不存在时抛出 IdeError。',
     example='print(files.mime_type("OEBPS/ch1.xhtml"))',
     keywords=('mime', '类型'),
 )
@@ -244,10 +251,12 @@ def files_mime_type(name):
 @function(
     'files.size', '文件大小',
     '返回书内文件的字节大小。',
+    details='通过容器的 filesize 统计原始字节数（未解码），文件不存在时抛出 IdeError。',
     signature='files.size(name: str) -> int',
     params=[Param('name', 'str', '书内文件名。')],
     returns='文件字节数。',
     returns_type='int',
+    raises='未打开书籍或书内文件不存在时抛出 IdeError。',
     example='print(files.size("OEBPS/ch1.xhtml"), "字节")',
     keywords=('大小', 'size'),
 )
@@ -268,6 +277,7 @@ def files_size(name):
     params=[Param('name', 'str', '书内文件名。')],
     returns='磁盘路径字符串。',
     returns_type='str',
+    raises='未打开书籍或书内文件不存在时抛出 IdeError。',
     example='print(files.abspath("OEBPS/ch1.xhtml"))',
     keywords=('路径', 'abspath'),
 )
@@ -280,10 +290,12 @@ def files_abspath(name):
 @function(
     'files.exists', '判断文件是否存在',
     '判断书内文件是否存在（book.exists 的别名）。',
+    details='与 book.exists 等价，支持大小写不敏感的模糊匹配；不会因文件不存在而抛异常。',
     signature='files.exists(name: str) -> bool',
     params=[Param('name', 'str', '书内文件名。')],
     returns='存在返回 True。',
     returns_type='bool',
+    raises='未打开书籍时抛出 IdeError。',
     example='if files.exists("OEBPS/ch1.xhtml"):\n    print("存在")',
     keywords=('存在', 'exists'),
 )

@@ -85,8 +85,23 @@
     docReqSeq: 0,
     /* ---- 编辑器偏好与脚本文件 ---- */
     lineWrapping: true,      // 自动换行（默认开启）
+    indentGuides: true,      // 缩进参考线（默认开启）
     scriptName: '未命名脚本.py',
     currentPath: '',         // 当前脚本关联的本地文件路径（空 = 尚未保存到文件）
+    /* ---- 导入模块补全缓存 ---- */
+    importAliases: {},       // 绑定名 -> 模块/对象路径（来自 import / from ... import）
+    starImports: [],         // from xxx import * 的模块名列表
+    localDefs: [],           // 当前脚本顶层的 def / class
+    localDefMap: {},         // name -> true（用于高亮）
+    localDefKinds: {},       // name -> '函数' | '类'
+    moduleMembers: {},       // 模块路径 -> get_module_members 返回结果
+    moduleFetching: {},      // 模块路径 -> Promise（正在请求）
+    moduleWaiters: {},       // 模块路径 -> 等待回调列表
+    importScanTimer: null,
+    _importSig: null,
+    _importDirty: true,
+    _charW: null,
+    hintAwaiting: false,     // 补全正在等待后端返回模块成员
   };
 
   /* ======================== 后端桥接调用 ======================== */
@@ -157,6 +172,7 @@
         }
       });
     });
+    if (state.cm) scanImportsNow();
     pollState();
     if (state.pollTimer) clearInterval(state.pollTimer);
     state.pollTimer = setInterval(pollState, 1500);
@@ -170,6 +186,7 @@
       if (sess && sess.ok && typeof sess.code === 'string' && sess.code.length) {
         applyLoadedScript(sess.code, sess.name || '未命名脚本.py', sess.path || '');
         setLineWrapping(sess.line_wrapping !== false, true);
+        setIndentGuides(sess.indent_guides !== false, true);
         return true;
       }
       var saved = loadSavedScript();
@@ -246,7 +263,8 @@
         if (ch && /[A-Za-z_]/.test(ch)) {
           var rest = stream.string.slice(stream.pos);
           var nsMatch = /^([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)?/.exec(rest);
-          if (nsMatch && state.groupsById[nsMatch[1]]) {
+          if (nsMatch && (state.groupsById[nsMatch[1]] ||
+              (state.importAliases && Object.prototype.hasOwnProperty.call(state.importAliases, nsMatch[1])))) {
             if (nsMatch[2] && state.funcByName[nsMatch[1] + '.' + nsMatch[2]]) {
               stream.pos += nsMatch[0].length;
               return 'ide-func';
@@ -258,6 +276,12 @@
           if (wordMatch) {
             stream.pos += wordMatch[0].length;
             if (state.userNames[wordMatch[0]]) return 'ide-userfunc';
+            if (state.localDefMap && state.localDefMap[wordMatch[0]]) return 'ide-userfunc';
+            if (state.importAliases && Object.prototype.hasOwnProperty.call(state.importAliases, wordMatch[0])) {
+              var boundTarget = state.importAliases[wordMatch[0]];
+              if (boundTarget && (state.funcByName[boundTarget] || state.groupsById[boundTarget])) return 'ide-func';
+              return 'ide-ns';
+            }
             return null;
           }
         }
@@ -621,6 +645,7 @@
       markModified(true);
       saveScriptSoon();
       hidePopup();
+      scanImportsSoon();
       // 代码补全：基于同步触发的 change 事件（origin === '+input' 表示用户输入）。
       // 注意：不要依赖 inputRead 事件 —— 它由 CodeMirror 的 signalLater 通过
       // setTimeout 延迟派发，在 QtWebEngine 窗口失焦时会被节流，导致补全弹出很慢
@@ -633,13 +658,16 @@
             // 输入点号：立即弹出命名空间成员补全
             showHintNow();
           } else if (/[A-Za-z_]/.test(last)) {
-            // 输入标识符字符：首次弹出补全；已有补全列表时由 show-hint 自行更新
-            if (!cm.state.completionActive) showHintNow();
+            // 输入标识符字符：首次弹出补全；已有补全列表时由 show-hint 自行更新。
+            // 若上次补全因等待后端返回模块成员而没显示出列表，需要重新触发以更新前缀
+            var ca = cm.state.completionActive;
+            if (!ca || (state.hintAwaiting && !ca.widget)) showHintNow();
           }
         }
       }
     });
 
+    state.cm.on('renderLine', onRenderLine);
     state.cm.on('cursorActivity', onCursorActivity);
     state.cm.on('blur', function () { hidePopup(); });
     state.cm.on('endCompletion', function () { });
@@ -673,7 +701,8 @@
     sessionSaveTimer = setTimeout(function () {
       if (!state.bridge || !state.cm) return;
       bcall('save_last_script', state.cm.getValue(), state.scriptName,
-            state.lineWrapping ? '1' : '0', state.currentPath).catch(function () { });
+            state.lineWrapping ? '1' : '0', state.currentPath,
+            state.indentGuides ? '1' : '0').catch(function () { });
     }, 400);
   }
 
@@ -685,6 +714,7 @@
     state.cm.setCursor(0, 0);
     setScriptName(name || '未命名脚本.py');
     markModified(false);
+    scanImportsNow();
     saveScriptSoon();
   }
 
@@ -703,6 +733,7 @@
   /* ======================== 自动换行 ======================== */
   function setLineWrapping(on, silent) {
     state.lineWrapping = !!on;
+    state._charW = null;
     if (state.cm) state.cm.setOption('lineWrapping', !!on);
     var b = $('btn-wrap');
     if (b) b.classList.toggle('active-off', !on);
@@ -713,6 +744,78 @@
   }
   function toggleLineWrapping() {
     setLineWrapping(!state.lineWrapping, false);
+  }
+
+  /* ======================== 缩进参考线 ======================== */
+  function lineIndentCols(text) {
+    var cols = 0;
+    var tabSize = 4;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (ch === ' ') cols++;
+      else if (ch === '\t') cols += tabSize - (cols % tabSize);
+      else break;
+    }
+    return cols;
+  }
+
+  function clearIndentGuides() {
+    if (!state.cm) return;
+    var wrap = state.cm.getWrapperElement();
+    var nodes = wrap.querySelectorAll('.cm-indent-guide');
+    for (var i = nodes.length - 1; i >= 0; i--) {
+      if (nodes[i].parentNode) nodes[i].parentNode.removeChild(nodes[i]);
+    }
+  }
+
+  function hasIndentGuide() {
+    if (!state.cm) return false;
+    return state.cm.getWrapperElement().querySelectorAll('.cm-indent-guide').length > 0;
+  }
+
+  /* CodeMirror 每次重建一行（renderLine）时，按该行缩进层级在 pre 中
+   * 追加绝对定位的虚线参考线。只画到当前缩进之前的整层位置。 */
+  function onRenderLine(cm, line, elt) {
+    if (!state.indentGuides || !elt) return;
+    var old = elt.querySelectorAll('.cm-indent-guide');
+    for (var k = old.length - 1; k >= 0; k--) {
+      if (old[k].parentNode) old[k].parentNode.removeChild(old[k]);
+    }
+    var text = line && line.text ? line.text : '';
+    if (!text || !/\S/.test(text)) return;
+    var cols = lineIndentCols(text);
+    if (cols <= 0) return;
+    var tabSize = cm.getOption('tabSize') || 4;
+    if (!state._charW) state._charW = cm.defaultCharWidth();
+    var charW = state._charW;
+    var padLeft = 4; // codemirror.css 中 pre.CodeMirror-line 的左右内边距
+    var frag = document.createDocumentFragment();
+    for (var col = tabSize; col <= cols; col += tabSize) {
+      var g = document.createElement('span');
+      g.className = 'cm-indent-guide';
+      g.style.left = (padLeft + col * charW - 1) + 'px';
+      frag.appendChild(g);
+    }
+    elt.appendChild(frag);
+  }
+
+  function setIndentGuides(on, silent) {
+    state.indentGuides = !!on;
+    var b = $('btn-indent');
+    if (b) b.classList.toggle('active-off', !on);
+    if (state.cm) {
+      if (!state.indentGuides) clearIndentGuides();
+      // 在重绘前先测好等宽字符宽度，renderLine 里就不用再触发测量
+      try { state._charW = state.cm.defaultCharWidth(); } catch (e) { state._charW = null; }
+      state.cm.refresh();
+    }
+    if (!silent) {
+      showToast(on ? '已开启缩进参考线' : '已关闭缩进参考线');
+      saveScriptSoon();
+    }
+  }
+  function toggleIndentGuides() {
+    setIndentGuides(!state.indentGuides, false);
   }
 
   /* ======================== 脚本文件：保存 / 导入 ======================== */
@@ -800,7 +903,282 @@
     };
   }
 
+  function hasVisibleCompletion() {
+    var cm = state.cm;
+    var ca = cm && cm.state && cm.state.completionActive;
+    return !!(ca && ca.widget && ca.data && ca.data.list && ca.data.list.length);
+  }
+
+  /* ======================== 导入解析（import / from ... import） ======================== */
+  function parseImportStmt(stmt, aliases, stars) {
+    var m = /^import\s+(.+)$/.exec(stmt);
+    if (m) {
+      m[1].split(',').forEach(function (part) {
+        part = part.trim();
+        if (!part) return;
+        var ma = /^([A-Za-z_][A-Za-z0-9_.]*?)(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?$/.exec(part);
+        if (!ma) return;
+        var mod = ma[1];
+        if (ma[2]) aliases[ma[2]] = mod;
+        else aliases[mod.split('.')[0]] = mod.split('.')[0];
+      });
+      return;
+    }
+    var mf = /^from\s+([A-Za-z_][A-Za-z0-9_.]*)\s+import\s+(.+)$/.exec(stmt);
+    if (mf) {
+      var pkg = mf[1];
+      var names = mf[2].trim().replace(/^\(/, '').replace(/\)\s*$/, '');
+      names.split(',').forEach(function (part) {
+        part = part.trim();
+        if (!part) return;
+        if (part === '*') {
+          if (stars.indexOf(pkg) < 0) stars.push(pkg);
+          return;
+        }
+        var ma2 = /^([A-Za-z_][A-Za-z0-9_]*)(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?$/.exec(part);
+        if (!ma2) return;
+        var bind = ma2[2] || ma2[1];
+        aliases[bind] = pkg + '.' + ma2[1];
+      });
+    }
+  }
+
+  function scanImportsNow() {
+    if (!state.cm) return;
+    var code = state.cm.getValue();
+    var lines = code.split(/\r?\n/);
+    var aliases = {};
+    var stars = [];
+    var localDefs = [];
+    var localDefMap = {};
+    var localDefKinds = {};
+    var i = 0;
+    while (i < lines.length) {
+      var raw = lines[i];
+      var stripped = raw.replace(/^\s+/, '');
+      var md = /^\s*(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(raw);
+      if (md && !localDefMap[md[1]]) {
+        localDefs.push(md[1]); localDefMap[md[1]] = true; localDefKinds[md[1]] = '函数';
+      }
+      var mc = /^\s*class\s+([A-Za-z_][A-Za-z0-9_]*)\s*[:(]/.exec(raw);
+      if (mc && !localDefMap[mc[1]]) {
+        localDefs.push(mc[1]); localDefMap[mc[1]] = true; localDefKinds[mc[1]] = '类';
+      }
+      if (/^(?:import|from)\s/.test(stripped)) {
+        var stmt = stripped;
+        var guard = 0;
+        while (i + 1 < lines.length && guard < 200 &&
+               (stmt.indexOf('(') > stmt.lastIndexOf(')') || /\\\s*$/.test(stmt))) {
+          i++;
+          stmt = stmt.replace(/\\\s*$/, ' ') + ' ' + lines[i].replace(/^\s+/, '');
+          guard++;
+        }
+        stmt = stmt.replace(/#.*$/, '').trim();
+        try { parseImportStmt(stmt, aliases, stars); } catch (e) { }
+      }
+      i++;
+    }
+    var sig = JSON.stringify([aliases, stars, localDefs]);
+    if (sig !== state._importSig) {
+      state._importSig = sig;
+      state.importAliases = aliases;
+      state.starImports = stars;
+      state.localDefs = localDefs;
+      state.localDefMap = localDefMap;
+      state.localDefKinds = localDefKinds;
+      refreshEditorOverlay();
+    }
+    prefetchImports();
+  }
+
+  function scanImportsSoon() {
+    state._importDirty = true;
+    clearTimeout(state.importScanTimer);
+    state.importScanTimer = setTimeout(function () {
+      state._importDirty = false;
+      scanImportsNow();
+    }, 120);
+  }
+
+  /* ======================== 模块成员缓存请求 ======================== */
+  function finishModuleFetch(target, res) {
+    state.moduleMembers[target] = res || { ok: false, members: [], error: '读取模块成员失败' };
+    delete state.moduleFetching[target];
+    state.hintAwaiting = false;
+    var ws = state.moduleWaiters[target] || [];
+    delete state.moduleWaiters[target];
+    for (var i = 0; i < ws.length; i++) {
+      try { ws[i](state.moduleMembers[target]); } catch (e) { console.error(e); }
+    }
+  }
+
+  function requestModuleMembers(target, onReady) {
+    if (!target) return null;
+    if (Object.prototype.hasOwnProperty.call(state.moduleMembers, target)) {
+      return state.moduleMembers[target];
+    }
+    if (!state.bridge) return null;
+    if (onReady) {
+      if (!state.moduleWaiters[target]) state.moduleWaiters[target] = [];
+      state.moduleWaiters[target].push(onReady);
+    }
+    if (!state.moduleFetching[target]) {
+      state.moduleFetching[target] = true;
+      bcall('get_module_members', target).then(function (res) {
+        finishModuleFetch(target, res);
+      }).catch(function (err) {
+        finishModuleFetch(target, { ok: false, members: [], error: String(err || '读取模块成员失败') });
+      });
+    }
+    return null;
+  }
+
+  function prefetchImports() {
+    if (!state.bridge) return;
+    var targets = [];
+    Object.keys(state.importAliases).forEach(function (b) {
+      var t = state.importAliases[b];
+      if (t && targets.indexOf(t) < 0) targets.push(t);
+    });
+    state.starImports.forEach(function (p) {
+      if (p && targets.indexOf(p) < 0) targets.push(p);
+    });
+    targets.slice(0, 32).forEach(function (t) {
+      if (state.groupsById[t]) return;
+      if (Object.prototype.hasOwnProperty.call(state.moduleMembers, t)) return;
+      requestModuleMembers(t, null);
+    });
+  }
+
+  function memberItemTitle(m) {
+    if (m.summary) return m.summary;
+    return m.signature || '';
+  }
+
+  function hintListFromGroup(group, prefixVal) {
+    var prefixLow = prefixVal.toLowerCase();
+    var out = [];
+    group.functions.forEach(function (f) {
+      var memberLow = f.member.toLowerCase();
+      if (prefixLow && memberLow.indexOf(prefixLow) !== 0 && memberLow.indexOf(prefixLow) < 0) return;
+      out.push(makeHintItem(f.member, f.title || '', f.name, ''));
+    });
+    out.sort(function (a, b) {
+      var sa = a.text.toLowerCase().indexOf(prefixLow) === 0 ? 0 : 1;
+      var sb = b.text.toLowerCase().indexOf(prefixLow) === 0 ? 0 : 1;
+      if (sa !== sb) return sa - sb;
+      return a.text < b.text ? -1 : (a.text > b.text ? 1 : 0);
+    });
+    return out.slice(0, 100);
+  }
+
+  function hintListFromModuleMembers(res, prefixVal) {
+    if (!res || !res.ok || !res.members) return [];
+    var prefixLow = prefixVal.toLowerCase();
+    var entries = [];
+    res.members.forEach(function (m) {
+      var name = String(m.name || '');
+      if (!name) return;
+      var low = name.toLowerCase();
+      if (prefixLow) {
+        if (low.indexOf(prefixLow) !== 0 && low.indexOf(prefixLow) < 0) return;
+      } else if (low.charAt(0) === '_') {
+        return;
+      }
+      entries.push({ low: low, item: makeHintItem(name, memberItemTitle(m), '', m.kind || '') });
+    });
+    entries.sort(function (a, b) {
+      var sa = a.low.indexOf(prefixLow) === 0 ? 0 : 1;
+      var sb = b.low.indexOf(prefixLow) === 0 ? 0 : 1;
+      if (sa !== sb) return sa - sb;
+      return a.low < b.low ? -1 : (a.low > b.low ? 1 : 0);
+    });
+    return entries.slice(0, 200).map(function (x) { return x.item; });
+  }
+
+  /* 针对某个模块/命名空间/对象生成补全；成员尚未缓存时先发起异步请求，
+   * 请求返回且光标位置未变时自动重新弹出补全列表。 */
+  function hintForTarget(target, prefixVal, cur) {
+    state.hintAwaiting = false;
+    var fromPos = CodeMirror.Pos(cur.line, cur.ch - prefixVal.length);
+    if (state.groupsById[target]) {
+      var list0 = hintListFromGroup(state.groupsById[target], prefixVal);
+      return list0.length ? { list: list0, from: fromPos, to: cur } : null;
+    }
+    if (Object.prototype.hasOwnProperty.call(state.moduleMembers, target)) {
+      var list1 = hintListFromModuleMembers(state.moduleMembers[target], prefixVal);
+      return list1.length ? { list: list1, from: fromPos, to: cur } : null;
+    }
+    if (!state.bridge) return null;
+    state.hintAwaiting = true;
+    requestModuleMembers(target, function () {
+      var cm = state.cm;
+      if (!cm) return;
+      var c2 = cm.getCursor();
+      if (c2.line !== cur.line) return;
+      var before2 = (cm.getLine(c2.line) || '').slice(0, c2.ch);
+      var ctx = enclosingFromImport(cm, c2, before2);
+      if (ctx) {
+        var mf = FROM_IMPORT_RE.exec(ctx);
+        if (!mf || (mf[1] + '.' + (mf[2] || '')).indexOf(target.split('.')[0]) !== 0) {
+          // 括号多行 from 导入：目标模块名相同即可
+          if (!mf || mf[1] !== target.split('.')[0]) return;
+        }
+      } else {
+        var ma = /([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*\.\s*[A-Za-z0-9_]*$/.exec(before2);
+        if (!ma) return;
+        var chain2 = ma[1].split('.');
+        var base2 = state.importAliases[chain2[0]];
+        if (!base2) {
+          if (chain2[0] !== target) return;
+        } else if ((base2 + (chain2.length > 1 ? '.' + chain2.slice(1).join('.') : '')) !== target) {
+          return;
+        }
+      }
+      if (hasVisibleCompletion()) return;
+      showHintNow();
+    });
+    return null;
+  }
+
+  var FROM_IMPORT_RE = /^\s*from\s+([A-Za-z_][A-Za-z0-9_.]*)\s+import\s+\(?\s*(?:[A-Za-z_][A-Za-z0-9_]*(?:\s+as\s+[A-Za-z_][A-Za-z0-9_]*)?\s*,\s*)*([A-Za-z_][A-Za-z0-9_]*)?$/;
+
+  /* 处理多行括号导入：
+     from os import (
+         getcwd,
+         ge
+     )
+     光标在括号内部时，把从 from 行到光标的文本拼成单行返回。 */
+  function enclosingFromImport(cm, cur, before) {
+    if (/^\s*from\s+/.test(before)) return before;
+    var pieces = [before];
+    for (var ln = cur.line - 1, steps = 0; ln >= 0 && steps < 40; ln--, steps++) {
+      var lt = cm.getLine(ln) || '';
+      pieces.unshift(lt);
+      var m = /^\s*from\s+([A-Za-z_][A-Za-z0-9_.]*)\s+import\s*\(/.exec(lt);
+      if (m) {
+        var joined = pieces.join('\n');
+        var open = 0;
+        for (var k = 0; k < joined.length; k++) {
+          var ch = joined.charAt(k);
+          if (ch === '(') open++;
+          else if (ch === ')') open--;
+        }
+        if (open > 0) return 'from ' + m[1] + ' import (' + joined.slice(m[0].length);
+        return null;
+      }
+      if (/^\s*(?:import|from)\s/.test(lt) || /\S/.test(lt)) return null;
+    }
+    return null;
+  }
+
   function ideHint(cm, options) {
+    state.hintAwaiting = false;
+    if (state._importDirty) {
+      state._importDirty = false;
+      clearTimeout(state.importScanTimer);
+      scanImportsNow();
+    }
     var cur = cm.getCursor();
     var line = cm.getLine(cur.line);
     var before = line.slice(0, cur.ch);
@@ -809,32 +1187,37 @@
       return null;
     }
 
-    // 1) 命名空间成员补全：book.xxx
-    var mAttr = /([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*([A-Za-z0-9_]*)$/.exec(before);
-    if (mAttr && state.groupsById[mAttr[1]]) {
-      var g = state.groupsById[mAttr[1]];
-      var prefixAttr = mAttr[2].toLowerCase();
-      var fromAttr = CodeMirror.Pos(cur.line, cur.ch - prefixAttr.length);
-      var listAttr = [];
-      g.functions.forEach(function (f) {
-        var memberLow = f.member.toLowerCase();
-        if (prefixAttr && memberLow.indexOf(prefixAttr) !== 0 && memberLow.indexOf(prefixAttr) < 0) return;
-        listAttr.push(makeHintItem(f.member, f.title || '', f.name, ''));
-      });
-      listAttr.sort(function (a, b) {
-        var sa = a.text.toLowerCase().indexOf(prefixAttr) === 0 ? 0 : 1;
-        var sb = b.text.toLowerCase().indexOf(prefixAttr) === 0 ? 0 : 1;
-        if (sa !== sb) return sa - sb;
-        return a.text < b.text ? -1 : (a.text > b.text ? 1 : 0);
-      });
-      listAttr = listAttr.slice(0, 100);
-      if (!listAttr.length) return null;
-      return { list: listAttr, from: fromAttr, to: cur };
+    // 0) from pkg import 的成员补全（含括号多行写法）
+    var mFromCtx = enclosingFromImport(cm, cur, before);
+    if (mFromCtx) {
+      var mFrom = FROM_IMPORT_RE.exec(mFromCtx);
+      if (mFrom) return hintForTarget(mFrom[1], mFrom[2] || '', cur);
+      return null;
     }
-    // 点在未知命名空间之后 → 不补全
+
+    // 1) 属性成员补全：内置命名空间 book.xxx，或导入模块/别名链 os.path.xxx
+    var mAttr = /([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*\.\s*([A-Za-z0-9_]*)$/.exec(before);
+    if (mAttr) {
+      var chain = mAttr[1].split('.');
+      var prefixAttr = mAttr[2];
+      if (chain.length === 1 && state.groupsById[chain[0]]) {
+        return hintForTarget(chain[0], prefixAttr, cur);
+      }
+      var head = chain[0];
+      if (Object.prototype.hasOwnProperty.call(state.importAliases, head)) {
+        var base = state.importAliases[head];
+        var target = base + (chain.length > 1 ? '.' + chain.slice(1).join('.') : '');
+        return hintForTarget(target, prefixAttr, cur);
+      }
+      // 点在未知命名空间之后 → 不补全
+      return null;
+    }
     if (/\.\s*$/.test(before)) return null;
 
-    // 2) 顶层补全：内置完整名 + 用户函数 + Python 关键字
+    // import 语句本身不做顶层补全（避免把模块名补成函数名）
+    if (/^\s*(?:import|from)\s/.test(before)) return null;
+
+    // 2) 顶层补全：内置完整名 + 用户函数 + 导入绑定 + 本地 def/class + 关键字
     var mTop = /([A-Za-z_][A-Za-z0-9_]*)$/.exec(before);
     var prefix = mTop ? mTop[1] : '';
     var prefixLow = prefix.toLowerCase();
@@ -861,6 +1244,56 @@
       else return;
       listTop.push({ score: score, name: nameLow, item: makeHintItem(u.name, u.summary || '我的函数', u.name, '') });
     });
+    // 导入绑定的名称（import xxx as yyy / from pkg import name as yyy）
+    Object.keys(state.importAliases).forEach(function (bind) {
+      var target = state.importAliases[bind];
+      var low = bind.toLowerCase();
+      var score;
+      if (!prefixLow) score = 1;
+      else if (low.indexOf(prefixLow) === 0) score = 0;
+      else if (low.indexOf(prefixLow) >= 0) score = 2;
+      else return;
+      var known = state.funcByName[target];
+      if (known) {
+        listTop.push({ score: score, name: low, item: makeHintItem(bind, known.title || '', target, '函数') });
+      } else {
+        listTop.push({ score: score, name: low, item: makeHintItem(bind, target, '', '导入') });
+      }
+    });
+    // 当前脚本里的顶层 def / class
+    state.localDefs.forEach(function (name) {
+      var low = name.toLowerCase();
+      var score;
+      if (!prefixLow) score = 2;
+      else if (low.indexOf(prefixLow) === 0) score = 0;
+      else if (low.indexOf(prefixLow) >= 0) score = 2;
+      else return;
+      listTop.push({ score: score, name: low, item: makeHintItem(name, '当前脚本', '', state.localDefKinds[name] || '') });
+    });
+    // from pkg import * 导入的成员
+    state.starImports.forEach(function (pkg) {
+      var members = [];
+      if (state.groupsById[pkg]) {
+        state.groupsById[pkg].functions.forEach(function (f) {
+          members.push({ name: f.member, summary: f.title || '', kind: '函数' });
+        });
+      } else {
+        var res = state.moduleMembers[pkg];
+        if (res && res.ok && res.members) members = res.members;
+      }
+      members.forEach(function (m) {
+        var name = String(m.name || '');
+        if (!name) return;
+        if (!prefixLow && name.charAt(0) === '_') return;
+        var low = name.toLowerCase();
+        var score;
+        if (!prefixLow) score = 3;
+        else if (low.indexOf(prefixLow) === 0) score = 0;
+        else if (low.indexOf(prefixLow) >= 0) score = 2;
+        else return;
+        listTop.push({ score: score, name: low, item: makeHintItem(name, memberItemTitle(m), '', m.kind || '') });
+      });
+    });
     if (prefixLow) {
       PY_KEYWORDS.forEach(function (kw) {
         if (kw.toLowerCase().indexOf(prefixLow) === 0) {
@@ -874,7 +1307,15 @@
       if (a.score !== b.score) return a.score - b.score;
       return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
     });
-    var list = listTop.slice(0, 90).map(function (x) { return x.item; });
+    var seen = {};
+    var list = [];
+    for (var li = 0; li < listTop.length && list.length < 90; li++) {
+      var it = listTop[li].item;
+      if (seen[it.text]) continue;
+      seen[it.text] = true;
+      list.push(it);
+    }
+    if (!list.length) return null;
     return { list: list, from: fromTop, to: cur };
   }
 
@@ -1478,6 +1919,7 @@
     $('btn-open').addEventListener('click', importScriptFile);
     $('btn-save').addEventListener('click', saveScriptToFile);
     $('btn-wrap').addEventListener('click', toggleLineWrapping);
+    $('btn-indent').addEventListener('click', toggleIndentGuides);
     $('btn-pick').addEventListener('click', function () {
       if (state.picking) cancelPick(); else startPick();
     });
@@ -1547,6 +1989,11 @@
     // 测试/脚本钩子：直接调用编辑器的内部操作
     window.__ideDebug = {
       setLineWrapping: setLineWrapping,
+      setIndentGuides: setIndentGuides,
+      toggleIndentGuides: toggleIndentGuides,
+      hasIndentGuide: hasIndentGuide,
+      showHint: showHintNow,
+      scanImports: scanImportsNow,
       saveScript: saveScriptToFile,
       importScript: importScriptFile,
       insertIntoEditor: insertIntoEditor
@@ -1561,6 +2008,8 @@
     bindEvents();
     renderWelcome();
     setLineWrapping(state.lineWrapping, true);
+    state._charW = null;
+    setIndentGuides(state.indentGuides, true);
     setConnectionState('', '等待后端…');
     connectBridge();
     // 关闭窗口前尽量把会话写回后端（QWebChannel 调用与保存都是异步的，
@@ -1569,7 +2018,8 @@
       try {
         if (state.bridge && state.cm) {
           bcall('save_last_script', state.cm.getValue(), state.scriptName,
-                state.lineWrapping ? '1' : '0', state.currentPath).catch(function () { });
+                state.lineWrapping ? '1' : '0', state.currentPath,
+                state.indentGuides ? '1' : '0').catch(function () { });
         }
       } catch (e) { }
     };

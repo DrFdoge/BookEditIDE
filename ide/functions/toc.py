@@ -36,6 +36,7 @@ def _toc_node_to_dict(node):
     signature='toc.read() -> list[dict]',
     returns='目录树列表。',
     returns_type='list[dict]',
+    raises='未打开书籍时抛出 IdeError。',
     example='for item in toc.read():\n    print(item["title"], "->", item["dest"])',
     keywords=('目录', 'toc', 'NCX', 'NAV'),
 )
@@ -50,9 +51,11 @@ def toc_read():
 @function(
     'toc.flat', '读取扁平化目录',
     '把目录树展开为按阅读顺序排列的扁平列表。',
+    details='内部用 get_toc() 读取目录后递归遍历，每项只保留 level/title/dest/frag 四个键，适合按阅读顺序循环处理目录项。',
     signature='toc.flat() -> list[dict]',
     returns='列表，每项为 {"level": 层级(从0开始), "title": 标题, "dest": 目标文件, "frag": 锚点}。',
     returns_type='list[dict]',
+    raises='未打开书籍时抛出 IdeError。',
     example='for item in toc.flat():\n    print("  " * item["level"] + item["title"])',
     keywords=('目录', '扁平', 'flat'),
 )
@@ -78,9 +81,11 @@ def toc_flat():
 @function(
     'toc.text', '目录文本',
     '把当前目录转换为带缩进的文本（每行一项）。',
+    details='调用 get_toc() 的 iterdescendants() 遍历目录，返回按层级带制表符缩进的文本，每行形如 "\\tTOC: 标题 --> 目标文件"；无目录时返回空字符串。',
     signature='toc.text() -> str',
     returns='多行文本，每行形如 "\\tTOC: 标题 --> 目标文件"。',
     returns_type='str',
+    raises='未打开书籍时抛出 IdeError。',
     example='print(toc.text())',
     keywords=('目录', '文本', 'text'),
 )
@@ -107,6 +112,7 @@ def toc_text():
     signature='toc.insert_inline() -> str',
     returns='提示信息。',
     returns_type='str',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='toc.insert_inline()',
     modifies=True,
     keywords=('目录', '内嵌', 'inline', '生成'),

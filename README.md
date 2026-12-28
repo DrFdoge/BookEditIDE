@@ -7,8 +7,13 @@ bookedit 本体的函数与界面控件。
 ## 功能一览
 
 - **代码编辑**：Python 语法高亮、行号、括号匹配、自动缩进、Ctrl+/ 注释、Ctrl+F 查找
+- **缩进参考线**：按缩进层级显示虚线（类似 IntelliJ / VS Code），工具栏「≣ 缩进线」按钮可
+  随时开启或关闭，开关状态随会话保存
 - **代码补全**：输入 `.` 自动列出命名空间成员（如 `book.` → 17 个书籍函数），输入字母自动
-  补全完整函数名、用户函数和 Python 关键字；补全项右侧显示中文标题
+  补全完整函数名、用户函数和 Python 关键字；**导入模块后同样可补全**：`import os` 后输入
+  `os.` 列出模块内的函数/类/子模块/常量，`import pathlib as pl` 与
+  `from pathlib import Path` 后的 `pl.` / `Path.` 成员也可补全；补全项右侧显示中文标题、
+  签名或 docstring 摘要
 - **中文文档**：左侧函数库单击即看右侧完整文档（签名、参数表、返回值、示例、异常）；
   光标在函数名上停留或用补全选择时，光标旁弹出中文文档卡片
 - **运行脚本**：Ctrl+Enter 运行；底部控制台分「输出 / 结果 / 错误」三个标签；
@@ -76,6 +81,13 @@ for ch in book.chapters():
 | `app` | 全局辅助 | 环境信息、延时等待（处理界面事件）、日志、示例脚本、函数速查 |
 
 完整函数清单与中文文档见 [docs/FUNCTIONS.md](docs/FUNCTIONS.md)，或在 IDE 左侧函数库中查看。
+该文档由注册表自动生成，包含全部分组索引、每个函数的详细说明/参数表/返回值/异常/关键词/示例、
+按字母排序的总索引、关键词索引以及选择器语法说明。修改 `@function(...)` 元数据后重新生成：
+
+```bash
+calibre-debug -e scripts/gen_functions_md.py            # 重新生成 docs/FUNCTIONS.md
+calibre-debug -e scripts/gen_functions_md.py -- --check # 检查文档是否最新
+```
 
 ### 选择器语法（ui.* 与 inspect.* 通用）
 
@@ -126,7 +138,7 @@ BookEditIDE/
 │   ├── selector.py                 控件选择器解析与控件动作执行
 │   ├── inspector.py                元素审查器（事件过滤 + 轮询高亮 + 点击拾取）
 │   ├── runner.py                   脚本执行引擎（注入命名空间、捕获输出/结果/异常）
-│   ├── catalog.py                  函数库目录 / 文档导出
+│   ├── catalog.py                  函数库目录 / 文档导出 / 模块成员查询（补全用）
 │   ├── userscripts.py              用户私有函数库存取
 │   ├── samples.py                  内置示例脚本
 │   ├── bridge.py                   QWebChannel 桥接（JS ↔ Python 槽/信号）
@@ -136,6 +148,9 @@ BookEditIDE/
 │   ├── index.html  style.css  ide.js    Web IDE 前端
 │   ├── qwebchannel.js              Qt WebChannel JS 库
 │   └── codemirror/                 CodeMirror 5.65.16（MIT）
+├── scripts/
+│   ├── install.py                  打包/安装插件
+│   └── gen_functions_md.py         由函数注册表生成 docs/FUNCTIONS.md
 └── tests/
     ├── e2e_bookedit.py             函数库 + Bridge 端到端测试（49 项）
     └── e2e_ide_ui.py               IDE 窗口前后端联调测试（43 项）
@@ -144,8 +159,13 @@ BookEditIDE/
 ## 技术说明
 
 - **桥接**：`QWebChannel` 注册 `bridge` 对象；JS 调用槽函数（`get_catalog`、`get_doc`、
-  `run_code`、`start_pick`、`do_action`、`save_user_function` …），Python 通过信号
-  （`run_finished`、`pick_hover`、`pick_finished`、`state_changed`）推送结果。
+  `get_module_members`、`run_code`、`start_pick`、`do_action`、`save_user_function` …），
+  Python 通过信号（`run_finished`、`pick_hover`、`pick_finished`、`state_changed`）推送结果。
+- **导入模块补全**：前端持续扫描脚本里的 `import` / `from … import` 语句得到「绑定名 →
+  模块路径」映射，输入 `别名.` 或 `别名.前缀` 时通过 `bridge.get_module_members(路径)`
+  由 `ide.catalog.get_module_members()` 用 `inspect` 列出模块/类/对象的公开成员并缓存；
+  内置命名空间（`book` / `files` …）也走同一接口。同时会对当前脚本顶层 `def` / `class`
+  以及 `from xxx import *` 的成员给出顶层补全。
 - **前端资源加载**：QWebEngine 的自定义 URL scheme 必须在 QApplication 创建前注册，
   插件运行时已无法注册，因此把插件 zip 里的 `ui/` 解压到
   `~/.config/calibre/plugins/bookedit_ide/ui/<内容哈希>/` 后用 `file://` 加载；

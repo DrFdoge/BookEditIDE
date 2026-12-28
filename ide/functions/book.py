@@ -77,6 +77,7 @@ def book_info():
     signature='book.metadata() -> dict',
     returns='字典，键包括 title、authors、publisher、language、series、tags、identifiers、comments 等。',
     returns_type='dict',
+    raises='未打开书籍时抛出 IdeError。',
     example='meta = book.metadata()\nprint(meta["title"], meta["authors"], meta["identifiers"])',
     keywords=('元数据', 'meta', '作者', '标签'),
 )
@@ -96,6 +97,7 @@ def book_metadata():
     params=[Param('title', 'str', '新的书名。')],
     returns='修改前的旧书名。',
     returns_type='str',
+    raises='未打开书籍时抛出 IdeError。',
     example='old = book.set_title("新的书名")\nprint("旧书名:", old)',
     modifies=True,
     keywords=('书名', '标题', 'title'),
@@ -124,6 +126,7 @@ def book_set_title(title):
     params=[Param('authors', 'str | list[str]', '作者名或作者列表。')],
     returns='修改前的作者列表。',
     returns_type='list[str]',
+    raises='未打开书籍时抛出 IdeError。',
     example='old = book.set_authors(["张三", "李四"])\nprint("旧作者:", old)',
     modifies=True,
     keywords=('作者', 'author'),
@@ -163,6 +166,7 @@ def book_set_authors(authors):
     signature='book.chapters() -> list[dict]',
     returns='列表，每项为 {"index": 序号(从0开始), "name": 书内文件名, "linear": 是否属于线性阅读顺序}。',
     returns_type='list[dict]',
+    raises='未打开书籍时抛出 IdeError。',
     example='for ch in book.chapters():\n    print(ch["index"], ch["name"])',
     keywords=('章节', 'spine', '目录', 'chapters'),
 )
@@ -182,6 +186,7 @@ def book_chapters():
     signature='book.spine() -> list[str]',
     returns='书内文件名列表。',
     returns_type='list[str]',
+    raises='未打开书籍时抛出 IdeError。',
     example='for name in book.spine():\n    print(name)',
     keywords=('spine', '阅读顺序'),
 )
@@ -232,10 +237,12 @@ def book_files():
 @function(
     'book.exists', '判断文件是否存在',
     '检查某个书内文件是否存在。',
+    details='在书籍容器中按书内文件名查找文件；支持前导斜杠、大小写不敏感与 href 形式，与 files.exists 等价。不会因文件不存在而抛异常。',
     signature='book.exists(name: str) -> bool',
     params=[Param('name', 'str', '书内文件名，例如 "OEBPS/text/chapter1.xhtml"。')],
     returns='存在返回 True，否则返回 False。',
     returns_type='bool',
+    raises='未打开书籍时抛出 IdeError。',
     example='print(book.exists("OEBPS/chapter1.xhtml"))',
     keywords=('存在', 'exists'),
 )
@@ -248,9 +255,11 @@ def book_exists(name):
 @function(
     'book.opf_name', 'OPF 文件名称',
     '返回当前书籍内容包（OPF）文件的书内名称。',
+    details='返回 OPF（内容包）在书籍容器中的规范文件名，可直接传给 files.read() 读取 XML。',
     signature='book.opf_name() -> str',
     returns='OPF 文件的书内规范名，例如 "OEBPS/content.opf"。',
     returns_type='str',
+    raises='未打开书籍时抛出 IdeError。',
     example='print("OPF:", book.opf_name())',
     keywords=('opf', 'package'),
 )
@@ -269,6 +278,7 @@ def book_opf_name():
     signature='book.save() -> str',
     returns='提示信息。',
     returns_type='str',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='book.save()',
     modifies=True,
     keywords=('保存', 'save', '写入'),
@@ -289,6 +299,7 @@ def book_save():
     params=[Param('timeout', 'float', '最长等待秒数，默认 30。', default=30, required=False)],
     returns='保存完成返回 True，超时返回 False。',
     returns_type='bool',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='book.save()\nbook.wait_saved()\nprint("保存完成")',
     keywords=('等待', '保存', 'wait'),
 )
@@ -304,9 +315,11 @@ def book_wait_saved(timeout=30):
 @function(
     'book.is_modified', '书籍是否已修改',
     '判断当前书籍是否有尚未保存的修改。',
+    details='检查 bookedit 是否有尚未保存到磁盘的修改（等价于主窗口的「已修改」标记）。保存书籍后返回 False；优先读取界面 is_modified()，失败时回退到保存管理器的计数。',
     signature='book.is_modified() -> bool',
     returns='有未保存修改返回 True。',
     returns_type='bool',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='print("有未保存的修改" if book.is_modified() else "已保存")',
     keywords=('修改', '保存状态'),
 )
@@ -325,7 +338,11 @@ def book_is_modified():
 @function(
     'book.undo', '撤销上一步操作',
     '撤销最近一次书籍级操作（相当于工具栏的「撤销到之前」）。',
+    details='调用 bookedit 的全局撤销（「撤销到之前」），回退最近一次书籍级修改；与编辑器内的 editor.undo() 不同，它影响的是整个书籍容器。',
     signature='book.undo() -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='book.undo()',
     keywords=('撤销', 'undo'),
     modifies=True,
@@ -339,7 +356,11 @@ def book_undo():
 @function(
     'book.redo', '重做操作',
     '重做最近一次被撤销的书籍级操作（「撤销到之后」）。',
+    details='调用 bookedit 的全局重做（「撤销到之后」），恢复最近一次被全局撤销的修改。',
     signature='book.redo() -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='book.redo()',
     keywords=('重做', 'redo'),
     modifies=True,
@@ -360,6 +381,7 @@ def book_redo():
     params=[Param('msg', 'str', '存档点的说明文字。', default='脚本存档点', required=False)],
     returns='存档点说明。',
     returns_type='str',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='book.checkpoint("批量替换前的存档点")',
     keywords=('存档', '检查点', 'checkpoint', '回退'),
     modifies=True,
@@ -374,7 +396,11 @@ def book_checkpoint(msg='脚本存档点'):
 @function(
     'book.rewind', '回退到存档点',
     '丢弃当前存档点之后的所有修改，回退到上一个存档点。',
+    details='调用 bookedit 的「回退到存档点」，丢弃上一个存档点之后的所有修改；可先用 book.checkpoint() 创建存档点。',
     signature='book.rewind() -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='book.rewind()',
     keywords=('回退', 'rewind'),
     modifies=True,
@@ -388,9 +414,11 @@ def book_rewind():
 @function(
     'book.path', '书籍文件路径',
     '返回当前书籍在磁盘上的文件路径（或解包文件夹路径）。',
+    details='直接读取当前书籍容器的 path_to_ebook；解包文件夹打开时返回文件夹路径。没有打开书籍时抛出 IdeError。',
     signature='book.path() -> str',
     returns='绝对路径。',
     returns_type='str',
+    raises='未打开书籍时抛出 IdeError。',
     example='print(book.path())',
     keywords=('路径', 'path'),
 )

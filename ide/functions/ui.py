@@ -61,6 +61,7 @@ def ui_find(selector_):
 @function(
     'ui.find_all', '查找所有匹配控件',
     '按选择器返回所有匹配控件的详细信息列表。',
+    details='与 ui.find 使用相同的选择器语法，但返回所有匹配控件；适合批量检查按钮/输入框等同类控件。',
     signature='ui.find_all(selector: str) -> list[dict]',
     params=[Param('selector', 'str', '选择器字符串。')],
     returns='控件信息字典列表（可能为空）。',
@@ -133,6 +134,7 @@ def ui_set_text(selector_, text):
     ],
     returns='操作结果说明。',
     returns_type='str',
+    raises='找不到匹配的控件（或控件不可用时）抛出 IdeError。',
     example='ui.type_text("#search-input", "abc")',
     keywords=('键入', '模拟输入', 'type_text', '键盘'),
 )
@@ -171,6 +173,7 @@ def ui_send_key(selector_, keys):
 @function(
     'ui.set_checked', '设置勾选状态',
     '设置复选框 / 单选按钮 / 可勾选按钮的勾选状态。',
+    details='调用 selector.perform 的 set_checked 动作，适用于 QCheckBox、QRadioButton 与可勾选按钮；控件不存在或不可勾选时抛出 IdeError。',
     signature='ui.set_checked(selector: str, checked: bool) -> str',
     params=[
         Param('selector', 'str', '可勾选控件的选择器。'),
@@ -178,6 +181,7 @@ def ui_send_key(selector_, keys):
     ],
     returns='操作结果说明。',
     returns_type='str',
+    raises='找不到匹配的控件（或控件不可用时）抛出 IdeError。',
     example='ui.set_checked("#auto-reload-preview", True)',
     keywords=('勾选', '复选框', 'checkbox', 'set_checked'),
 )
@@ -190,10 +194,12 @@ def ui_set_checked(selector_, checked):
 @function(
     'ui.focus', '让控件获得焦点',
     '把键盘焦点交给指定控件。',
+    details='通过选择器定位控件并调用 focus 动作，使其获得键盘输入焦点。',
     signature='ui.focus(selector: str) -> str',
     params=[Param('selector', 'str', '目标控件的选择器。')],
     returns='操作结果说明。',
     returns_type='str',
+    raises='找不到匹配的控件（或控件不可用时）抛出 IdeError。',
     example='ui.focus("#search-input")',
     keywords=('焦点', 'focus'),
 )
@@ -235,6 +241,7 @@ def ui_trigger(sid):
     params=[Param('visible_only', 'bool', '是否只列出当前可见的按钮，默认 True。', default=True, required=False)],
     returns='列表，每项含 selector、text、objectName、class、enabled、tooltip。',
     returns_type='list[dict]',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='for w in ui.buttons():\n    print(w["selector"], "=>", w["text"])',
     keywords=('按钮', 'buttons', '列表', '列举'),
 )
@@ -257,10 +264,12 @@ def ui_buttons(visible_only=True):
 @function(
     'ui.inputs', '列出输入控件',
     '列出当前界面中所有文本输入控件及其选择器。',
+    details='遍历界面控件树，筛选 QLineEdit / QTextEdit / QPlainTextEdit / QComboBox 等可编辑输入控件并返回描述列表，默认只列可见控件。',
     signature='ui.inputs(visible_only: bool = True) -> list[dict]',
     params=[Param('visible_only', 'bool', '是否只列出当前可见的输入控件，默认 True。', default=True, required=False)],
     returns='列表，每项含 selector、class、objectName、value、placeholder、enabled。',
     returns_type='list[dict]',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='for w in ui.inputs():\n    print(w["selector"], "=>", w["placeholder"])',
     keywords=('输入框', 'inputs', '列表', '列举'),
 )
@@ -290,6 +299,7 @@ def ui_inputs(visible_only=True):
     params=[Param('keyword', 'str', '可选的关键词过滤（匹配 sid 或文本）。', default=None, required=False)],
     returns='列表，每项含 sid、text、enabled、selector。',
     returns_type='list[dict]',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='for a in ui.actions("toc"):\n    print(a["sid"], a["text"])',
     keywords=('动作', 'actions', '菜单', 'sid', '列表'),
 )
@@ -317,7 +327,11 @@ def ui_actions(keyword=None):
 @function(
     'ui.status', '在状态栏显示消息',
     '在 bookedit 底部状态栏显示一条提示消息。',
+    details='调用主窗口的 show_status_message() 在底部状态栏显示消息，timeout 为显示秒数（默认 5）。',
     signature='ui.status(message: str, timeout: float = 5) -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     params=[
         Param('message', 'str', '要显示的消息文本。'),
         Param('timeout', 'float', '显示秒数，默认 5 秒。', default=5, required=False),
@@ -360,6 +374,8 @@ def ui_dialogs():
         '某些界面操作是异步的（例如点击后才会弹出对话框）。在脚本里可以调用'
         ' ui.process_events() 或 app.sleep(0.2) 让界面事件得到处理。'),
     signature='ui.process_events() -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
     example='ui.click("action:check-book")\nui.process_events()',
     keywords=('事件', '刷新', 'process_events'),
 )

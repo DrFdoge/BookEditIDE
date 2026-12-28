@@ -274,6 +274,55 @@ def run_tests(app, main_window):
           and any(n.startswith('files.') for n in hint2['names']), hint2)
     js_sync(app, w.page, 'window.__ideState().cm.closeHint(); "1"')
 
+    # ---- 导入模块后的成员补全 ----
+    js_sync(app, w.page, '''(function(){
+        var cm = window.__ideState().cm;
+        cm.setValue('import os\nos');
+        cm.setCursor({line: 1, ch: 2});
+        cm.replaceSelection('.');
+        return '1';
+    })()''')
+    def wait_hint_list():
+        return (js_json(app, w.page, '''(function(){
+            var cm = window.__ideState().cm;
+            var ca = cm.state.completionActive;
+            if (!ca || !ca.data || !ca.data.list) return JSON.stringify({shown: false});
+            return JSON.stringify({shown: true, n: ca.data.list.length,
+                names: ca.data.list.map(function(x){return x.text;}).slice(0, 200)});
+        })()''') or {})
+    wait_until(app, lambda: wait_hint_list().get('shown'), 10)
+    hint_os = wait_hint_list()
+    check('import os 后输入 "os." 弹出模块成员补全',
+          bool(hint_os.get('shown') and hint_os.get('n', 0) >= 20
+               and ('path' in hint_os.get('names', []) or 'getcwd' in hint_os.get('names', []))), hint_os)
+    js_sync(app, w.page, 'window.__ideState().cm.closeHint(); "1"')
+
+    js_sync(app, w.page, '''(function(){
+        var cm = window.__ideState().cm;
+        cm.setValue('from pathlib import Path\nPath.ex');
+        cm.setCursor({line: 1, ch: 7});
+        cm.replaceSelection('i');
+        return '1';
+    })()''')
+    wait_until(app, lambda: wait_hint_list().get('shown'), 10)
+    hint_path = wait_hint_list()
+    check('from pathlib import Path 后输入 "Path.ex" 补全类成员',
+          bool(hint_path.get('shown') and 'exists' in hint_path.get('names', [])), hint_path)
+    js_sync(app, w.page, 'window.__ideState().cm.closeHint(); "1"')
+
+    js_sync(app, w.page, '''(function(){
+        var cm = window.__ideState().cm;
+        cm.setValue('from os import g');
+        cm.setCursor({line: 0, ch: 16});
+        cm.replaceSelection('e');
+        return '1';
+    })()''')
+    wait_until(app, lambda: wait_hint_list().get('shown'), 10)
+    hint_from = wait_hint_list()
+    check('from os import g 补全模块内函数', bool(hint_from.get('shown')
+          and 'getcwd' in hint_from.get('names', [])), hint_from)
+    js_sync(app, w.page, 'window.__ideState().cm.closeHint(); "1"')
+
     # ---- 运行脚本：通过前端运行按钮 ----
     js_sync(app, w.page, '''(function(){
         var cm = window.__ideState().cm;

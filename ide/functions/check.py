@@ -59,6 +59,7 @@ def _error_to_dict(err):
     signature='check.run() -> list[dict]',
     returns='问题列表，按严重程度排序。每项为 {"type", "level", "message", "file", "line", "col", "fixable"}。',
     returns_type='list[dict]',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='problems = check.run()\nfor p in problems:\n    print(p["level"], p["file"], p["line"], p["message"])',
     keywords=('检查', '错误', 'check', '验证', 'lint'),
 )
@@ -85,6 +86,7 @@ def check_run():
     params=[Param('problems', 'list[dict]', 'check.run() 返回的问题列表；省略则自动重新运行检查。', default=None, required=False)],
     returns='字典 {"changed": 是否修改, "remaining": 修复后仍存在的问题数}。',
     returns_type='dict',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='problems = check.run()\nresult = check.fix(problems)\nprint("修复了:", result["changed"])',
     modifies=True,
     keywords=('修复', 'fix', '自动', '修正'),
@@ -117,9 +119,11 @@ def check_fix(problems=None):
 @function(
     'check.show', '打开检查面板并运行检查',
     '在 bookedit 中打开「检查书籍」面板并运行检查（与点击按钮效果相同）。',
+    details='调用 boss.check_requested()，等同点击「检查书籍」按钮，会打开检查面板并开始后台检查；本函数不返回检查结果，需要结果请用 check.run()。',
     signature='check.show() -> str',
     returns='提示信息。',
     returns_type='str',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='check.show()',
     keywords=('检查', '面板', '显示', 'show'),
 )

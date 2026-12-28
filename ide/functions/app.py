@@ -67,6 +67,8 @@ def app_info():
         '因此界面不会卡住，延迟触发的对话框/预览刷新也能得到处理。'
         '在等待对话框弹出或界面刷新时很有用。'),
     signature='app.sleep(seconds: float) -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
     params=[Param('seconds', 'float', '等待的秒数。')],
     example='ui.click("action:check-book")\napp.sleep(0.5)\nprint("检查应该开始了")',
     keywords=('等待', '延时', 'sleep'),
@@ -94,6 +96,8 @@ def app_sleep(seconds):
     '向控制台输出一条日志（与 print 类似，但可以指定级别前缀）。',
     details='输出到 IDE 底部控制台的「输出」区域。级别可选 info/warn/error。',
     signature='app.log(message: str, level: str = "info") -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
     params=[
         Param('message', 'str', '日志内容。'),
         Param('level', 'str', '级别："info"（默认）、"warn"、"error"。', default='info', required=False),
@@ -111,6 +115,7 @@ def app_log(message, level='info'):
 @function(
     'app.version', '插件版本',
     '返回 BookEdit IDE 插件的版本号。',
+    details='直接从插件代码返回当前版本字符串；与插件入口 BookEditIDEPlugin.version 对应，便于脚本判断兼容性。',
     signature='app.version() -> str',
     returns='版本号字符串，如 "1.0.0"。',
     returns_type='str',
@@ -144,6 +149,7 @@ def app_open_ide():
 @function(
     'app.samples', '获取示例脚本列表',
     '返回内置示例脚本的列表（每个示例包含标题、说明与源码）。',
+    details='返回 ide.samples 中内置示例脚本的浅拷贝列表，每项含 id、title、description、code 字段。',
     signature='app.samples() -> list[dict]',
     returns='列表，每项为 {"id": 标识, "title": 标题, "description": 说明, "code": 源码}。',
     returns_type='list[dict]',
@@ -159,6 +165,7 @@ def app_samples():
 @function(
     'app.help', '函数库速查',
     '返回所有内置函数的分组清单（名称 + 一句话说明），适合在控制台打印速查。',
+    details='通过 catalog.get_catalog() 遍历所有分组与函数，按名称/标题/摘要做不区分大小写的包含过滤，返回精简的 {name, title, summary} 列表。',
     signature='app.help(keyword: str = None) -> list[dict]',
     params=[Param('keyword', 'str', '可选的关键词，只返回名称/说明包含该词的函数。', default=None, required=False)],
     returns='列表，每项为 {"name": 全名, "title": 标题, "summary": 摘要}。',

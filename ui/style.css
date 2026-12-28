@@ -289,6 +289,20 @@ html, body {
 #editor-wrap .CodeMirror-selected { background: #2f4266 !important; }
 #editor-wrap .CodeMirror-activeline-background { background: #252a36; }
 #editor-wrap .CodeMirror-matchingbracket { color: #ffd479 !important; text-decoration: underline; }
+
+/* 缩进参考线：由 ide.js 在 renderLine 时按每行缩进层级插入 */
+#editor-wrap .CodeMirror pre.CodeMirror-line {
+  position: relative;
+}
+#editor-wrap .cm-indent-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed #3c4558;
+  pointer-events: none;
+  z-index: 0; /* 参与行内层叠；不阻挡鼠标与选区 */
+}
 #code { display: none; }
 
 /* show-hint 补全列表 */

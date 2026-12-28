@@ -61,6 +61,7 @@ def _selected_text(ed):
     params=[Param('name', 'str', '书内文件名。')],
     returns='实际打开的文件名。',
     returns_type='str',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='editor.open("OEBPS/chapter1.xhtml")',
     keywords=('打开', 'open', '标签页'),
 )
@@ -80,7 +81,11 @@ def editor_open(name):
 @function(
     'editor.close', '关闭编辑器标签页',
     '关闭指定文件的编辑器标签页（不传文件名则关闭当前标签页）。',
+    details='调用 bookedit 关闭指定文件对应的编辑器标签页；省略 name 时关闭当前标签页。文件当前没有在编辑器中打开时什么也不做。',
     signature='editor.close(name: str = None) -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     params=[Param('name', 'str', '要关闭的文件名；省略则关闭当前文件。', default=None, required=False)],
     example='editor.close("OEBPS/ch1.xhtml")',
     keywords=('关闭', 'close'),
@@ -100,6 +105,7 @@ def editor_close(name=None):
 @function(
     'editor.current', '当前编辑的文件名',
     '返回当前标签页正在编辑的书内文件名；没有打开文件时返回 None。',
+    details='读取 bookedit 当前正在编辑的文件（boss.currently_editing）；没有打开任何编辑器时返回 None。',
     signature='editor.current() -> str | None',
     returns='书内文件名或 None。',
     returns_type='str | None',
@@ -114,6 +120,7 @@ def editor_current():
 @function(
     'editor.list', '已打开的编辑器列表',
     '列出当前在编辑器标签页中打开的所有文件名。',
+    details='返回当前已打开编辑器标签页对应的书内文件名，按字母排序。',
     signature='editor.list() -> list[str]',
     returns='文件名列表。',
     returns_type='list[str]',
@@ -135,6 +142,7 @@ def editor_list():
     params=[Param('name', 'str', '可选的文件名，省略则取当前编辑器。', default=None, required=False)],
     returns='编辑器中的完整文本。',
     returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='text = editor.text()\nprint("当前文档共", len(text), "个字符")',
     keywords=('文本', 'text', '内容', '读取'),
 )
@@ -159,6 +167,7 @@ def editor_text(name=None):
     ],
     returns='实际修改后的字符数。',
     returns_type='int',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='editor.set_text("<html><body><p>Hello</p></body></html>")',
     modifies=True,
     keywords=('替换', '设置', 'set', '文本'),
@@ -173,6 +182,7 @@ def editor_set_text(text, name=None):
 @function(
     'editor.insert', '在光标处插入文本',
     '在编辑器当前光标位置插入一段文本（会替换掉当前选中的内容）。',
+    details='通过 QTextCursor.insertText 在光标处插入文本，当前有选区时会替换选区；与 editor.set_text 不同，只改动光标位置附近的内容。',
     signature='editor.insert(text: str, name: str = None) -> str',
     params=[
         Param('text', 'str', '要插入的文本。'),
@@ -180,6 +190,7 @@ def editor_set_text(text, name=None):
     ],
     returns='插入的字符数说明。',
     returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='editor.insert("<p>新段落</p>")',
     modifies=True,
     keywords=('插入', 'insert', '光标'),
@@ -206,6 +217,7 @@ def editor_insert(text, name=None):
     ],
     returns='提示信息。',
     returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='editor.goto(10)\neditor.goto(10, 4)',
     keywords=('跳转', '行号', 'goto', '定位'),
 )
@@ -220,10 +232,12 @@ def editor_goto(line, col=None, name=None):
 @function(
     'editor.cursor', '获取光标位置',
     '返回当前光标所在的行号与列号。',
+    details='读取编辑器 QTextCursor 的 blockNumber（转为从 1 开始的行号）与 positionInBlock（从 0 开始的列号）。',
     signature='editor.cursor(name: str = None) -> dict',
     params=[Param('name', 'str', '可选的文件名，省略则操作当前编辑器。', default=None, required=False)],
     returns='字典 {"line": 行号(从1开始), "col": 列号(从0开始)}。',
     returns_type='dict',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='pos = editor.cursor()\nprint("光标在", pos["line"], "行", pos["col"], "列")',
     keywords=('光标', 'cursor', '位置'),
 )
@@ -237,10 +251,12 @@ def editor_cursor(name=None):
 @function(
     'editor.selection', '获取选中的文本',
     '返回编辑器当前选中的文本；没有选中时返回空字符串。',
+    details='读取当前编辑器中选中的文本；兼容 bookedit 不同版本中 selected_text 属性/方法的差异，没有选区时返回空字符串。',
     signature='editor.selection(name: str = None) -> str',
     params=[Param('name', 'str', '可选的文件名，省略则操作当前编辑器。', default=None, required=False)],
     returns='选中的文本。',
     returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='print("选中了:", repr(editor.selection()))',
     keywords=('选区', 'selection', '选中'),
 )
@@ -252,7 +268,11 @@ def editor_selection(name=None):
 @function(
     'editor.select_all', '全选',
     '选中编辑器中的全部文本。',
+    details='调用编辑器控件的 select_all()，选中整个文档。',
     signature='editor.select_all(name: str = None) -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     params=[Param('name', 'str', '可选的文件名，省略则操作当前编辑器。', default=None, required=False)],
     example='editor.select_all()',
     keywords=('全选', 'select_all'),
@@ -265,6 +285,7 @@ def editor_select_all(name=None):
 @function(
     'editor.select', '按字符偏移选中文本',
     '选中从 start 到 end（字符偏移，从 0 开始）之间的文本。',
+    details='通过 QTextCursor 设置选区：先定位到 start，再用 KeepAnchor 移动到 end；返回实际选中的文本。',
     signature='editor.select(start: int, end: int, name: str = None) -> str',
     params=[
         Param('start', 'int', '选区起点（字符偏移，从 0 开始）。'),
@@ -273,6 +294,7 @@ def editor_select_all(name=None):
     ],
     returns='选中的文本。',
     returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='editor.select(0, 50)',
     keywords=('选区', 'select', '范围'),
 )
@@ -303,6 +325,7 @@ def editor_select(start, end, name=None):
     ],
     returns='处理后的文本说明。',
     returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='editor.wrap("<em>", "</em>")',
     modifies=True,
     keywords=('包裹', 'wrap', '标签'),
@@ -336,6 +359,7 @@ def editor_wrap(prefix, suffix, name=None):
     ],
     returns='找到返回 True，否则返回 False。',
     returns_type='bool',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='if editor.find("chapter"):\n    print("找到了")',
     keywords=('查找', 'find', '搜索'),
 )
@@ -353,7 +377,11 @@ def editor_find(text, regex=False, name=None):
 @function(
     'editor.undo', '编辑器撤销',
     '撤销编辑器中最近一次输入。',
+    details='调用 bookedit 的 do_editor_undo，撤销当前活动编辑器最近一次输入（不是书籍级撤销）。',
     signature='editor.undo() -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='editor.undo()',
     keywords=('撤销', 'undo'),
 )
@@ -365,7 +393,11 @@ def editor_undo():
 @function(
     'editor.redo', '编辑器重做',
     '重做编辑器中最近一次被撤销的输入。',
+    details='调用 bookedit 的 do_editor_redo，重做当前活动编辑器最近一次被撤销的输入。',
     signature='editor.redo() -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='editor.redo()',
     keywords=('重做', 'redo'),
 )
@@ -377,7 +409,11 @@ def editor_redo():
 @function(
     'editor.cut', '剪切',
     '剪切编辑器中当前选中的文本到剪贴板。',
+    details='调用 bookedit 的剪切动作，把当前编辑器选中的文本放入系统剪贴板。',
     signature='editor.cut() -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='editor.cut()',
     keywords=('剪切', 'cut'),
 )
@@ -389,7 +425,11 @@ def editor_cut():
 @function(
     'editor.copy', '复制',
     '复制编辑器中当前选中的文本到剪贴板。',
+    details='调用 bookedit 的复制动作，把当前编辑器选中的文本放入系统剪贴板。',
     signature='editor.copy() -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='editor.copy()',
     keywords=('复制', 'copy'),
 )
@@ -401,7 +441,11 @@ def editor_copy():
 @function(
     'editor.paste', '粘贴',
     '把剪贴板内容粘贴到编辑器光标处。',
+    details='调用 bookedit 的粘贴动作，把剪贴板内容插入编辑器当前光标位置。',
     signature='editor.paste() -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='editor.paste()',
     keywords=('粘贴', 'paste'),
 )
@@ -424,6 +468,7 @@ def editor_paste():
     ],
     returns='提示信息。',
     returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='editor.format("bold")',
     modifies=True,
     keywords=('格式', '加粗', '斜体', 'format', 'bold'),
@@ -446,6 +491,7 @@ def editor_format(kind, name=None):
 @function(
     'editor.insert_tag', '插入 HTML 标签',
     '在光标处插入指定名称的 HTML 标签（如 p、div、h2）。',
+    details='调用编辑器的 insert_tag()，根据当前语法插入对应标签（HTML 编辑器中插入如 <p></p>），并把光标放到标签中间。',
     signature='editor.insert_tag(tag: str, name: str = None) -> str',
     params=[
         Param('tag', 'str', '标签名，例如 "p"。'),
@@ -453,6 +499,7 @@ def editor_format(kind, name=None):
     ],
     returns='提示信息。',
     returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='editor.insert_tag("blockquote")',
     modifies=True,
     keywords=('标签', 'tag', '插入'),
@@ -467,7 +514,11 @@ def editor_insert_tag(tag, name=None):
 @function(
     'editor.smart_comment', '切换注释',
     '对选中内容或当前行切换注释状态（HTML/CSS 为 <!-- … -->，其它按语言语法）。',
+    details='调用编辑器自带的 smart_comment()，对选中文本或当前行切换块注释/行注释（HTML/CSS 使用对应注释语法）。',
     signature='editor.smart_comment(name: str = None) -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     params=[Param('name', 'str', '可选的文件名，省略则操作当前编辑器。', default=None, required=False)],
     example='editor.smart_comment()',
     keywords=('注释', 'comment'),
@@ -480,7 +531,11 @@ def editor_smart_comment(name=None):
 @function(
     'editor.sort_css', '排序 CSS 规则',
     '对 CSS 编辑器中选中的规则（或整个样式表）按选择器排序。',
+    details='仅在 CSS 编辑器中有效：调用编辑器 sort_css() 按选择器顺序重排样式规则；当前编辑器不是 CSS 语法时会抛出 IdeError。',
     signature='editor.sort_css(name: str = None) -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     params=[Param('name', 'str', '可选的文件名，省略则操作当前编辑器。', default=None, required=False)],
     example='editor.sort_css()',
     keywords=('css', '排序', 'sort'),
@@ -504,6 +559,7 @@ def editor_sort_css(name=None):
     ],
     returns='提示信息。',
     returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='editor.change_case("upper")',
     modifies=True,
     keywords=('大小写', 'case', '转换'),
@@ -521,10 +577,12 @@ def editor_change_case(action, name=None):
 @function(
     'editor.modified', '编辑器是否有未提交修改',
     '判断编辑器中的文本是否被修改过（与容器中的内容不一致）。',
+    details='检查编辑器的 is_synced_to_container / is_modified 状态；内容与容器不一致或有未提交修改时返回 True。',
     signature='editor.modified(name: str = None) -> bool',
     params=[Param('name', 'str', '可选的文件名，省略则取当前编辑器。', default=None, required=False)],
     returns='已修改返回 True。',
     returns_type='bool',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     example='print("有修改" if editor.modified() else "未修改")',
     keywords=('修改', '同步', 'modified'),
 )
@@ -544,6 +602,7 @@ def editor_modified(name=None):
     params=[Param('name', 'str', '可选的文件名，省略则提交当前编辑器。', default=None, required=False)],
     returns='提示信息。',
     returns_type='str',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
     example='editor.commit()\nbook.save()',
     modifies=True,
     keywords=('提交', 'commit', '同步'),
@@ -567,7 +626,11 @@ def editor_commit(name=None):
 @function(
     'editor.focus', '聚焦编辑器',
     '把键盘焦点交给当前（或指定）编辑器。',
+    details='调用编辑器控件的 set_focus()，把键盘焦点切到编辑器（省略 name 时作用于当前编辑器）。',
     signature='editor.focus(name: str = None) -> None',
+    returns='无返回值（None）。',
+    returns_type='None',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
     params=[Param('name', 'str', '可选的文件名，省略则聚焦当前编辑器。', default=None, required=False)],
     example='editor.focus()',
     keywords=('聚焦', '焦点', 'focus'),

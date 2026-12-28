@@ -198,6 +198,48 @@ def run_tests(app, main_window):
     wrap2 = js_sync(app, w.page, 'String(window.__ideState().cm.getOption("lineWrapping"))', 3)
     check('再次点击恢复自动换行', wrap2 == 'true', wrap2)
 
+    # ---------- B2. 缩进参考线 ----------
+    ind0 = js_json(app, w.page, '''(function(){
+        var s = window.__ideState();
+        var wrap = s.cm.getWrapperElement();
+        return JSON.stringify({
+            on: !!s.indentGuides,
+            guides: wrap.querySelectorAll('.cm-indent-guide').length,
+            off: document.getElementById('btn-indent').classList.contains('active-off')
+        });
+    })()''')
+    check('默认开启缩进参考线并渲染虚线', bool(ind0 and ind0['on'] and ind0['guides'] >= 2
+          and not ind0['off']), ind0)
+    js_sync(app, w.page, 'document.getElementById("btn-indent").click(); "1"')
+    pump(app, 300)
+    ind1 = js_json(app, w.page, '''(function(){
+        var s = window.__ideState();
+        var wrap = s.cm.getWrapperElement();
+        return JSON.stringify({
+            on: !!s.indentGuides,
+            guides: wrap.querySelectorAll('.cm-indent-guide').length,
+            off: document.getElementById('btn-indent').classList.contains('active-off')
+        });
+    })()''')
+    check('点击缩进线按钮可关闭缩进参考线', bool(ind1 and (not ind1['on']) and ind1['guides'] == 0
+          and ind1['off']), ind1)
+    # 关闭状态应保存到会话
+    ind_saved = wait_until(app, lambda: not json.loads(w.bridge.get_last_script()).get('indent_guides', True), 5)
+    check('缩进参考线开关状态持久化到会话', ind_saved)
+    js_sync(app, w.page, 'document.getElementById("btn-indent").click(); "1"')
+    pump(app, 300)
+    ind2 = js_json(app, w.page, '''(function(){
+        var s = window.__ideState();
+        var wrap = s.cm.getWrapperElement();
+        return JSON.stringify({
+            on: !!s.indentGuides,
+            guides: wrap.querySelectorAll('.cm-indent-guide').length,
+            off: document.getElementById('btn-indent').classList.contains('active-off')
+        });
+    })()''')
+    check('再次点击恢复缩进参考线', bool(ind2 and ind2['on'] and ind2['guides'] >= 2
+          and not ind2['off']), ind2)
+
     # ---------- C. 双击函数库插入不再多出换行 ----------
     js_sync(app, w.page, '''(function(){
         var cm = window.__ideState().cm;

@@ -36,6 +36,7 @@ register_group(
     signature='inspect.pick() -> dict | None',
     returns='控件描述字典；用户取消时返回 None。字典中的 "selector" 键即推荐选择器。',
     returns_type='dict | None',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='el = inspect.pick()\nif el:\n    print("选中的控件:", el["class"], el["text"])\n    inspect.click(el["selector"])',
     keywords=('审查', '拾取', '元素', 'pick', 'inspect', '选择器'),
 )
@@ -73,6 +74,7 @@ def inspect_pick():
     params=[Param('selector', 'str', '控件的选择器（可由 inspect.pick 的返回值获得）。')],
     returns='操作结果说明。',
     returns_type='str',
+    raises='找不到匹配的控件（或控件不可用时）抛出 IdeError。',
     example='inspect.click("action:save-book")',
     keywords=('点击', 'click', '审查'),
 )
@@ -85,10 +87,12 @@ def inspect_click(selector_):
 @function(
     'inspect.trigger', '触发动作',
     '触发选择器定位到的 QAction（菜单项/工具栏命令）。',
+    details='只接受能解析为 QAction 的选择器（如 action:save-book 或 action:保存），调用其 trigger；如果匹配到普通控件会抛出 IdeError，需改用 inspect.click。',
     signature='inspect.trigger(selector: str) -> str',
     params=[Param('selector', 'str', '指向 QAction 的选择器（如 "action:save-book"）。')],
     returns='操作结果说明。',
     returns_type='str',
+    raises='条件不满足时抛出 IdeError（详见详细说明）。',
     example='inspect.trigger("action:save-book")',
     keywords=('触发', '动作', 'trigger'),
 )
@@ -103,6 +107,7 @@ def inspect_trigger(selector_):
 @function(
     'inspect.set_text', '设置输入框文本',
     '把文本直接写入输入控件（QLineEdit/QTextEdit/QPlainTextEdit/QComboBox 等）。',
+    details='直接调用控件 setText/setPlainText（QComboBox 按条目选择），不依赖焦点，速度比 type_text 快；适用于 QLineEdit / QTextEdit / QPlainTextEdit / QComboBox 等。',
     signature='inspect.set_text(selector: str, text: str) -> str',
     params=[
         Param('selector', 'str', '输入控件的选择器。'),
@@ -110,6 +115,7 @@ def inspect_trigger(selector_):
     ],
     returns='操作结果说明。',
     returns_type='str',
+    raises='找不到匹配的控件（或控件不可用时）抛出 IdeError。',
     example='inspect.set_text("#search-input", "章节")',
     keywords=('输入', '设置文本', 'set_text'),
 )
@@ -122,6 +128,7 @@ def inspect_set_text(selector_, text):
 @function(
     'inspect.type_text', '模拟键入文本',
     '向输入控件逐字模拟键盘输入文本（会触发实时搜索等信号）。',
+    details='使用 simulate_key_clicks 逐字合成键盘事件，会触发输入框的 textChanged 等信号，适合需要模拟真实输入的实时搜索场景。',
     signature='inspect.type_text(selector: str, text: str) -> str',
     params=[
         Param('selector', 'str', '输入控件的选择器。'),
@@ -129,6 +136,7 @@ def inspect_set_text(selector_, text):
     ],
     returns='操作结果说明。',
     returns_type='str',
+    raises='找不到匹配的控件（或控件不可用时）抛出 IdeError。',
     example='inspect.type_text("#search-input", "abc")',
     keywords=('键入', '模拟输入', 'type_text'),
 )
@@ -149,6 +157,7 @@ def inspect_type_text(selector_, text):
     ],
     returns='操作结果说明。',
     returns_type='str',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。',
     example='inspect.send_key(None, "Ctrl+S")',
     keywords=('按键', '快捷键', 'send_key'),
 )
@@ -163,6 +172,7 @@ def inspect_send_key(selector_, keys):
 @function(
     'inspect.set_checked', '设置勾选状态',
     '设置复选框 / 单选按钮 / 可勾选按钮的勾选状态。',
+    details='调用 selector.perform 的 set_checked 动作，设置 QCheckBox、QRadioButton 或可勾选按钮的勾选状态；选择器没有匹配到控件时抛出 IdeError。',
     signature='inspect.set_checked(selector: str, checked: bool) -> str',
     params=[
         Param('selector', 'str', '可勾选控件的选择器。'),
@@ -170,6 +180,7 @@ def inspect_send_key(selector_, keys):
     ],
     returns='操作结果说明。',
     returns_type='str',
+    raises='找不到匹配的控件（或控件不可用时）抛出 IdeError。',
     example='inspect.set_checked("#auto-reload-preview", True)',
     keywords=('勾选', '复选框', 'set_checked'),
 )
@@ -182,10 +193,12 @@ def inspect_set_checked(selector_, checked):
 @function(
     'inspect.focus', '让控件获得焦点',
     '把键盘焦点交给选择器定位到的控件。',
+    details='通过选择器定位控件并让它获得键盘焦点（等价于 ui.focus）。',
     signature='inspect.focus(selector: str) -> str',
     params=[Param('selector', 'str', '目标控件的选择器。')],
     returns='操作结果说明。',
     returns_type='str',
+    raises='找不到匹配的控件（或控件不可用时）抛出 IdeError。',
     example='inspect.focus("#search-input")',
     keywords=('焦点', 'focus'),
 )
@@ -198,6 +211,7 @@ def inspect_focus(selector_):
 @function(
     'inspect.describe', '查看控件详情',
     '返回选择器定位到的控件的完整信息（不做任何操作）。',
+    details='与 ui.find 类似，但返回完整的控件描述字典（class、objectName、text、value、geometry、path、selectors 等）；找不到时返回 None。',
     signature='inspect.describe(selector: str) -> dict | None',
     params=[Param('selector', 'str', '控件选择器。')],
     returns='控件描述字典；找不到返回 None。',
