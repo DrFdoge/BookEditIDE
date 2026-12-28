@@ -26,26 +26,28 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 
 try:  # calibre 5+ / calibre 9.x（qt 统一层）
     from qt.core import (
-        QAbstractButton, QAbstractSpinBox, QAction, QApplication, QCheckBox,
-        QColor, QComboBox, QDoubleSpinBox, QCursor, QEvent, QEventLoop,
-        QFileDialog, QGuiApplication,
-        QIcon, QKeyEvent, QKeySequence, QLabel, QLineEdit, QListWidget, QMenu,
-        QMenuBar, QObject, QPainter, QPen, QPlainTextEdit, QPushButton,
-        QRadioButton, QRect, QSpinBox, QTabBar, QTextCursor, QTextEdit, QTimer,
-        QToolButton, QTreeWidget, Qt, QUrl, QVBoxLayout, QWidget, pyqtSignal,
-        pyqtSlot,
+        QAbstractButton, QAbstractItemView, QAbstractSpinBox, QAction,
+        QApplication, QCheckBox, QColor, QComboBox, QDialog,
+        QDialogButtonBox, QDoubleSpinBox, QCursor, QEvent, QEventLoop,
+        QFileDialog, QFormLayout, QGuiApplication, QHBoxLayout,
+        QIcon, QKeyEvent, QKeySequence, QLabel, QLineEdit, QListWidget,
+        QListWidgetItem, QMenu, QMessageBox, QMenuBar, QObject, QPainter,
+        QPen, QPlainTextEdit, QPushButton, QRadioButton, QRect, QSpinBox,
+        QTabBar, QTextCursor, QTextEdit, QTimer, QToolButton, QTreeWidget,
+        Qt, QUrl, QVBoxLayout, QWidget, pyqtSignal, pyqtSlot,
     )
     USING_CALIBRE_QT = True
 except ImportError:  # calibre 4.x（PyQt5）
     from PyQt5.Qt import (
-        QAbstractButton, QAbstractSpinBox, QAction, QApplication, QCheckBox,
-        QColor, QComboBox, QDoubleSpinBox, QCursor, QEvent, QEventLoop,
-        QFileDialog, QGuiApplication,
-        QIcon, QKeyEvent, QKeySequence, QLabel, QLineEdit, QListWidget, QMenu,
-        QMenuBar, QObject, QPainter, QPen, QPlainTextEdit, QPushButton,
-        QRadioButton, QRect, QSpinBox, QTabBar, QTextCursor, QTextEdit, QTimer,
-        QToolButton, QTreeWidget, Qt, QUrl, QVBoxLayout, QWidget, pyqtSignal,
-        pyqtSlot,
+        QAbstractButton, QAbstractItemView, QAbstractSpinBox, QAction,
+        QApplication, QCheckBox, QColor, QComboBox, QDialog,
+        QDialogButtonBox, QDoubleSpinBox, QCursor, QEvent, QEventLoop,
+        QFileDialog, QFormLayout, QGuiApplication, QHBoxLayout,
+        QIcon, QKeyEvent, QKeySequence, QLabel, QLineEdit, QListWidget,
+        QListWidgetItem, QMenu, QMessageBox, QMenuBar, QObject, QPainter,
+        QPen, QPlainTextEdit, QPushButton, QRadioButton, QRect, QSpinBox,
+        QTabBar, QTextCursor, QTextEdit, QTimer, QToolButton, QTreeWidget,
+        Qt, QUrl, QVBoxLayout, QWidget, pyqtSignal, pyqtSlot,
     )
     USING_CALIBRE_QT = False
 
@@ -124,6 +126,27 @@ del _test_mod_name
 # ---------------------------------------------------------------------------
 # 枚举与按键模拟辅助函数
 # ---------------------------------------------------------------------------
+
+def qt_enum(owner, enum_name, member):
+    """
+    取 Qt 枚举成员，兼容 PyQt5 旧式写法与 PyQt6 作用域枚举写法。
+
+    例如 ``qt_enum(Qt, 'ItemFlag', 'ItemIsUserCheckable')`` 在 PyQt6 中取
+    ``Qt.ItemFlag.ItemIsUserCheckable``，在 PyQt5 5.12（没有 ``Qt.ItemFlag``）
+    中回退到 ``Qt.ItemIsUserCheckable``。
+    """
+    sub = getattr(owner, enum_name, None)
+    if sub is not None:
+        try:
+            return getattr(sub, member)
+        except Exception:
+            pass
+    try:
+        return getattr(owner, member)
+    except Exception:
+        raise AttributeError('Qt 枚举不存在：%s.%s.%s' % (
+            getattr(owner, '__name__', owner), enum_name, member))
+
 
 def enum_value(value):
     """

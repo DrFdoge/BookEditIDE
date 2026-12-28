@@ -593,7 +593,7 @@
     });
     w.appendChild(col);
     w.appendChild(el('div', 'doc-section-title', '提示'));
-    w.appendChild(el('p', null, '脚本可直接使用 book、files、editor、ui、inspect、preview、toc、check、polish、text、app 这些命名空间。例如：book.info()、files.read(name)、inspect.click(selector)。'));
+    w.appendChild(el('p', null, '脚本可直接使用 book、files、editor、ui、inspect、preview、toc、check、polish、text、app、native、dialog 这些命名空间。例如：book.info()、files.read(name)、native.boss()、dialog.pick_files()、dialog.reorder(...)。'));
     root.appendChild(w);
     $('doc-panel').scrollTop = 0;
   }

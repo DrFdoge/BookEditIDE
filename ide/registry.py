@@ -108,7 +108,7 @@ GROUPS_BY_ID = GROUPS
 # 分组展示顺序。未列出的分组排在最后。
 GROUP_ORDER = [
     'book', 'files', 'editor', 'ui', 'inspect', 'preview', 'toc',
-    'check', 'polish', 'text', 'app',
+    'check', 'polish', 'text', 'app', 'native', 'dialog',
 ]
 
 

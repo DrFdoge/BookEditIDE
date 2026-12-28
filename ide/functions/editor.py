@@ -365,7 +365,12 @@ def editor_wrap(prefix, suffix, name=None):
 )
 
 def editor_find(text, regex=False, name=None):
-    import re as _re
+    # calibre 的 find_text 期望 regex 包编译出的 RegexPattern（会读取 pat.flags & regex.REVERSE），
+    # 优先用 calibre / Qt 自带的 regex 包，缺失时才退回标准库 re。
+    try:
+        import regex as _re
+    except Exception:
+        import re as _re
     ed = _ed(name)
     pat = _re.compile(str(text) if regex else _re.escape(str(text)))
     ok = ed.editor.find_text(pat, wrap=True)
@@ -484,7 +489,12 @@ def editor_format(kind, name=None):
                'justify_fill', 'justify-left', 'justify-center', 'justify-right', 'justify-fill'}
     if kind not in allowed:
         raise IdeError('不支持的格式：%s（可用：%s）' % (kind, ', '.join(sorted(allowed))))
-    ed.editor.format_text(kind.replace('-', '_'))
+    key = kind.replace('-', '_')
+    # format_text 对 justify_xxx 会取最后一个下划线后的部分作为 text-align 属性值，
+    # HTML 中两端对齐的值是 justify 而不是 fill。
+    if key == 'justify_fill':
+        key = 'justify_justify'
+    ed.editor.format_text(key)
     return '已应用格式 %s' % kind
 
 

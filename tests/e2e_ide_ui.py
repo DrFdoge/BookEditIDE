@@ -177,7 +177,7 @@ def run_tests(app, main_window):
             stConn: document.getElementById('st-conn').textContent});
     })()''')
     check('前端已连接 qtBridge', st and st['connected'], st)
-    check('函数库已渲染（11 组 / 120 函数）', st and st['groups'] >= 10 and st['funcs'] >= 100, st)
+    check('函数库已渲染（13 组 / 145 函数）', st and st['groups'] >= 13 and st['funcs'] >= 145, st)
     check('左侧函数树节点已生成', st and st['treeGroups'] >= 11 and st['treeItems'] >= 100, st)
     check('CodeMirror 编辑器就绪', st and st['hasCM'], st)
     check('状态栏显示已连接', st and '已连接' in st['stConn'], st)

@@ -24,7 +24,7 @@ _load_lock = threading.Lock()
 # 函数实现模块清单。新增函数库时在这里登记模块名即可。
 _MODULES = (
     'book', 'files', 'editor', 'ui', 'inspect', 'preview', 'toc',
-    'check', 'polish', 'text', 'app',
+    'check', 'polish', 'text', 'app', 'native', 'dialog',
 )
 
 

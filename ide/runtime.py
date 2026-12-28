@@ -22,12 +22,31 @@ class IdeError(Exception):
 
 
 def get_boss():
-    """返回 bookedit 的 Boss 单例；在 bookedit 之外调用时返回 None。"""
+    """
+    返回 bookedit 的 Boss 单例；在 bookedit 之外调用时返回 None。
+
+    兼容 calibre 不同版本的两种实现：
+      * calibre 4.x ~ 9.5：``get_boss.boss``（Boss 实例挂在函数属性上）；
+      * calibre 9.21+：模块级 ``_boss``，由 ``get_boss()`` 返回
+        （直接执行 ``get_boss()`` 即可，函数已无 ``.boss`` 属性）。
+    """
     try:
-        from calibre.gui2.tweak_book.boss import get_boss as _get_boss
-        return _get_boss.boss
+        import importlib
+        _boss_mod = importlib.import_module('calibre.gui2.tweak_book.boss')
     except Exception:
         return None
+    fn = getattr(_boss_mod, 'get_boss', None)
+    if callable(fn):
+        try:
+            b = fn()
+            if b is not None:
+                return b
+        except Exception:
+            pass
+        b = getattr(fn, 'boss', None)
+        if b is not None:
+            return b
+    return getattr(_boss_mod, '_boss', None)
 
 
 def get_gui():
@@ -146,6 +165,26 @@ def sync_gui(boss=None, mark_modified=True):
 def is_book_dir(container):
     """容器是否以文件夹（解包后的 EPUB）形式打开。"""
     return bool(getattr(container, 'is_dir', False))
+
+
+def invalidate_cache(container, name):
+    """
+    在直接覆盖书内文件内容（绕过 Container.parsed/commit 机制）之后，清除该文件
+    在容器解析缓存中的旧对象，避免 parsed()/check 等继续使用过期内容。
+    """
+    if container is None:
+        return
+    for attr in ('parsed_cache',):
+        cache = getattr(container, attr, None)
+        if isinstance(cache, dict):
+            try:
+                cache.pop(name, None)
+            except Exception:
+                pass
+    try:
+        container.dirtied.discard(name)
+    except Exception:
+        pass
 
 
 def safe_decode(data, encoding='utf-8'):

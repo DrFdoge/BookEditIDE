@@ -95,11 +95,9 @@ def toc_text():
     from calibre.ebooks.oeb.polish.toc import get_toc
     toc = get_toc(c, verify_destinations=False)
     lines = []
-    for item in toc.iterdescendants():
-        if isinstance(item, tuple):
-            level, node = item
-        else:
-            level, node = 0, item
+    # 传入 level=0 让 iterdescendants 返回 (层级, 节点) 元组；
+    # 不传 level 时 calibre 只 yield 节点本身，层级会全部丢失。
+    for level, node in toc.iterdescendants(0):
         frag = ('#' + node.frag) if node.frag else ''
         lines.append('%s%s --> %s%s' % ('\t' * level, node.title or '', node.dest or '', frag))
     return '\n'.join(lines)

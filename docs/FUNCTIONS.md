@@ -9,12 +9,12 @@
 
 在 IDE 左侧函数库中单击任意函数可查看同样的中文文档；输入函数前缀、输入 `book.`、`files.` 等命名空间前缀，或导入 Python 模块后输入 `模块.`，补全列表都会给出对应成员。
 
-共 **120** 个内置函数，分为 **11** 个命名空间。
+共 **145** 个内置函数，分为 **13** 个命名空间。
 
 ## 目录
 
-- [书籍与容器（`book`）](#group-book) — 17 个函数：读取和修改当前正在编辑的电子书：元数据、章节、文件清单、保存、撤销与存档点。
-- [文件读写（`files`）](#group-files) — 10 个函数：读取和写入书籍内部的文本文件（HTML/CSS/OPF…）、添加/删除/重命名书内文件。
+- [书籍与容器（`book`）](#group-book) — 18 个函数：读取和修改当前正在编辑的电子书：元数据、章节、文件清单、保存、撤销与存档点。
+- [文件读写（`files`）](#group-files) — 11 个函数：读取和写入书籍内部的文本文件（HTML/CSS/OPF…）、添加/删除/重命名书内文件。
 - [编辑器操作（`editor`）](#group-editor) — 27 个函数：操作 bookedit 自带的代码编辑器：打开文件、读取/替换文本、光标与选区、插入、格式化、撤销。
 - [界面控件（`ui`）](#group-ui) — 15 个函数：用选择器定位 bookedit 的按钮、输入框、菜单动作等控件，并执行点击、输入、按键等操作。
 - [元素审查（`inspect`）](#group-inspect) — 9 个函数：像浏览器开发者工具那样拾取 bookedit 的按钮/输入框/菜单动作，并执行点击、输入文本、发送按键等动作。
@@ -24,6 +24,8 @@
 - [书籍优化（`polish`）](#group-polish) — 11 个函数：对书籍执行自动优化：清理未使用的 CSS、智能标点、字体嵌入/子集化、升级 EPUB3、压缩图片等。
 - [文本与 HTML 工具（`text`）](#group-text) — 11 个函数：与书籍无关的文本处理工具：统计字数、HTML 转义/反转义、去除标签、提取正文、查找与替换。
 - [全局辅助（`app`）](#group-app) — 7 个函数：环境信息、延时等待、示例脚本等与具体操作无关的辅助函数。
+- [calibre 原生 API（`native`）](#group-native) — 10 个函数：直接访问 calibre / bookedit 的原生对象与模块（Boss、主窗口、Container、QAction 等），文档中给出对应的 import 包与用法示例。
+- [交互对话框（`dialog`）](#group-dialog) — 13 个函数：弹出 Qt 对话框与选择窗口：文本/数字输入、单选/多选列表、勾选列表、拖拽排序列表、文件/目录选择、表单、确认与消息提示。取消时返回 None。
 - [全部函数索引（按字母排序）](#alphabetical-index)
 - [关键词索引](#keyword-index)
 - [选择器语法（`ui.*` / `inspect.*` 通用）](#selectors)
@@ -56,6 +58,7 @@
 | [`book.checkpoint`](#fn-book-checkpoint) | 创建存档点 | 是 |
 | [`book.rewind`](#fn-book-rewind) | 回退到存档点 | 是 |
 | [`book.path`](#fn-book-path) | 书籍文件路径 | — |
+| [`book.reorder_spine`](#fn-book-reorder_spine) | 调整阅读顺序（重排 spine） | 是 |
 
 <a id="fn-book-info"></a>
 
@@ -148,7 +151,7 @@ book.set_title(title: str) -> str
 
 **异常**：未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`书名`、`标题`、`title`
 
@@ -185,7 +188,7 @@ book.set_authors(authors: str | list[str]) -> list[str]
 
 **异常**：未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`作者`、`author`
 
@@ -383,7 +386,7 @@ book.save() -> str
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`保存`、`save`、`写入`
 
@@ -407,7 +410,7 @@ book.save()
 book.wait_saved(timeout: float = 30) -> bool
 ```
 
-**详细说明**：book.save() 是异步的；如果你在脚本中紧接着要读取磁盘上的书籍文件，请先调用本函数。
+**详细说明**：book.save() 是异步的；如果你在脚本中紧接着要读取磁盘上的书籍文件，请先调用本函数。等待期间会持续处理界面事件（与 app.sleep 类似），不会让界面完全卡死。
 
 **参数**：
 
@@ -443,7 +446,7 @@ print("保存完成")
 book.is_modified() -> bool
 ```
 
-**详细说明**：检查 bookedit 是否有尚未保存到磁盘的修改（等价于主窗口的「已修改」标记）。保存书籍后返回 False；优先读取界面 is_modified()，失败时回退到保存管理器的计数。
+**详细说明**：检查 bookedit 是否有尚未保存到磁盘的修改（等价于主窗口的「已修改」标记）。bookedit 本身通过工具栏「保存」动作是否可用（action_save.isEnabled()）来追踪书籍是否有未保存修改；本函数优先读取该状态，再检查编辑器是否有未提交内容、容器是否有 dirty 的已解析对象作为补充。保存书籍后返回 False。
 
 **参数**：
 
@@ -485,7 +488,7 @@ book.undo() -> None
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`撤销`、`undo`
 
@@ -519,7 +522,7 @@ book.redo() -> None
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`重做`、`redo`
 
@@ -555,7 +558,7 @@ book.checkpoint(msg: str = "脚本存档点") -> str
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`存档`、`检查点`、`checkpoint`、`回退`
 
@@ -589,7 +592,7 @@ book.rewind() -> None
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`回退`、`rewind`
 
@@ -633,6 +636,45 @@ print(book.path())
 
 ---
 
+<a id="fn-book-reorder_spine"></a>
+
+### `book.reorder_spine` — 调整阅读顺序（重排 spine）
+
+**摘要**：把指定的书内文件按给定顺序移到 spine 前面，其余文件保持原有相对顺序。
+
+**签名**：
+
+```python
+book.reorder_spine(names: list[str]) -> list[str]
+```
+
+**详细说明**：传入一个文件名列表（可只列部分文件），按列表顺序重排 spine；未列出的文件按原顺序排在其后，linear（线性阅读）标记保持不变。相当于「调整书籍阅读顺序」功能，会先提交所有编辑器修改并创建存档点。
+如果传入的列表已经与当前 spine 顺序一致，则不做任何修改。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `names` | `list[str]` | 是 | — | 希望排在前面（或按此顺序排列）的书内文件名列表。 |
+
+**返回值**：`list[str]` 重排后的 spine 文件名列表（阅读顺序）。
+
+**异常**：未打开书籍、文件名不在 spine 中或文件不存在时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`spine`、`顺序`、`阅读顺序`、`reorder`、`重排`、`章节`
+
+**示例**：
+
+```python
+# 把封面页和版权页排到最前面
+order = book.reorder_spine(["OEBPS/text/cover.xhtml", "OEBPS/text/copyright.xhtml"])
+print(order[:3])
+```
+
+---
+
 <a id="group-files"></a>
 
 ## 文件读写（`files`）
@@ -653,6 +695,7 @@ print(book.path())
 | [`files.size`](#fn-files-size) | 文件大小 | — |
 | [`files.abspath`](#fn-files-abspath) | 文件磁盘路径 | — |
 | [`files.exists`](#fn-files-exists) | 判断文件是否存在 | — |
+| [`files.copy`](#fn-files-copy) | 复制书内文件 | 是 |
 
 <a id="fn-files-read"></a>
 
@@ -749,7 +792,7 @@ files.write(name: str, text: str) -> str
 
 **异常**：写入空内容或文件不是文本类型时可能抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`写入`、`write`、`修改`、`保存`
 
@@ -788,16 +831,18 @@ files.add(name: str, content: str | bytes = "", media_type: str = None, overwrit
 
 **返回值**：`str` 实际添加（或覆盖）后的书内文件名。
 
-**异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
+**异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍或目标文件已存在（未指定 overwrite）时也抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
-**关键词**：`添加`、`新建`、`add`、`文件`
+**关键词**：`添加`、`新建`、`add`、`文件`、`media_type`
 
 **示例**：
 
 ```python
 files.add("OEBPS/chapter_new.xhtml", "<html><body><p>新章节</p></body></html>")
+# 指定自定义 MIME 类型（例如给图片）
+files.add("OEBPS/images/notes.bin", b"\x00\x01", media_type="application/octet-stream")
 ```
 
 ---
@@ -826,7 +871,7 @@ files.delete(*names: str) -> list[str]
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`删除`、`delete`、`移除`
 
@@ -863,7 +908,7 @@ files.rename(old_name: str, new_name: str) -> str
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`重命名`、`rename`、`改名`
 
@@ -1008,6 +1053,46 @@ files.exists(name: str) -> bool
 ```python
 if files.exists("OEBPS/ch1.xhtml"):
     print("存在")
+```
+
+---
+
+<a id="fn-files-copy"></a>
+
+### `files.copy` — 复制书内文件
+
+**摘要**：把书内某个文件复制为一个新文件（保留原 MIME 类型）。
+
+**签名**：
+
+```python
+files.copy(name: str, new_name: str, overwrite: bool = False) -> str
+```
+
+**详细说明**：读取源文件的原始字节并调用添加文件逻辑写入新文件，新文件的 MIME 类型与源文件一致（不会按扩展名重新猜测）。如果新文件名已存在，需要传入 overwrite=True。
+复制只复制内容本身，不会自动复制 OPF 中对该文件的引用关系（链接需自行用 editor 工具修改）。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | `str` | 是 | — | 源文件的​书内文件名。 |
+| `new_name` | `str` | 是 | — | 新文件的书内文件名。 |
+| `overwrite` | `bool` | 否 | `False` | 新文件已存在时是否覆盖。 |
+
+**返回值**：`str` 新文件的书内文件名。
+
+**异常**：源文件不存在、未打开书籍或新文件已存在（未指定 overwrite）时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`复制`、`copy`、`副本`、`文件`
+
+**示例**：
+
+```python
+files.copy("OEBPS/text/ch1.xhtml", "OEBPS/text/ch1_copy.xhtml")
+print(files.exists("OEBPS/text/ch1_copy.xhtml"))
 ```
 
 ---
@@ -1238,7 +1323,7 @@ editor.set_text(text: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`替换`、`设置`、`set`、`文本`
 
@@ -1275,7 +1360,7 @@ editor.insert(text: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`插入`、`insert`、`光标`
 
@@ -1489,7 +1574,7 @@ editor.wrap(prefix: str, suffix: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`包裹`、`wrap`、`标签`
 
@@ -1723,7 +1808,7 @@ editor.format(kind: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`格式`、`加粗`、`斜体`、`format`、`bold`
 
@@ -1760,7 +1845,7 @@ editor.insert_tag(tag: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`标签`、`tag`、`插入`
 
@@ -1865,7 +1950,7 @@ editor.change_case(action: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`大小写`、`case`、`转换`
 
@@ -1935,7 +2020,7 @@ editor.commit(name: str = None) -> str
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`提交`、`commit`、`同步`
 
@@ -3220,7 +3305,7 @@ toc.insert_inline() -> str
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`目录`、`内嵌`、`inline`、`生成`
 
@@ -3304,7 +3389,7 @@ check.fix(problems: list[dict] = None) -> dict
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`修复`、`fix`、`自动`、`修正`
 
@@ -3401,7 +3486,7 @@ polish.remove_unused_css(remove_unused_classes: bool = False, merge_identical_se
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`css`、`清理`、`未使用`、`remove_unused_css`
 
@@ -3436,7 +3521,7 @@ polish.smarten_punctuation() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`标点`、`中文引号`、`smarten`、`排版`
 
@@ -3470,7 +3555,7 @@ polish.embed_fonts() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`字体`、`嵌入`、`font`、`embed`
 
@@ -3504,7 +3589,7 @@ polish.subset_fonts() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`字体`、`子集`、`subset`、`font`
 
@@ -3538,7 +3623,7 @@ polish.remove_soft_hyphens() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`软连字符`、`hyphen`、`remove`
 
@@ -3572,7 +3657,7 @@ polish.add_soft_hyphens() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`软连字符`、`hyphen`、`add`
 
@@ -3606,7 +3691,7 @@ polish.upgrade_book() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`升级`、`epub3`、`upgrade`
 
@@ -3640,7 +3725,7 @@ polish.compress_images() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`图片`、`压缩`、`compress`、`image`
 
@@ -3674,7 +3759,7 @@ polish.add_jacket() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`简介`、`jacket`、`说明页`
 
@@ -3708,7 +3793,7 @@ polish.remove_jacket() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
 
 **关键词**：`简介`、`jacket`、`删除`
 
@@ -4390,6 +4475,1209 @@ for f in app.help("css"):
 
 ---
 
+<a id="group-native"></a>
+
+## calibre 原生 API（`native`）
+
+直接访问 calibre / bookedit 的原生对象与模块（Boss、主窗口、Container、QAction 等），文档中给出对应的 import 包与用法示例。
+
+**本组函数索引**：
+
+| 函数 | 说明 | 修改书籍 |
+|---|---|---|
+| [`native.version`](#fn-native-version) | calibre 与 Qt 环境版本 | — |
+| [`native.boss`](#fn-native-boss) | 获取 bookedit 的 Boss 单例 | — |
+| [`native.gui`](#fn-native-gui) | 获取 bookedit 主窗口 | — |
+| [`native.container`](#fn-native-container) | 获取当前书籍容器 Container | — |
+| [`native.editors`](#fn-native-editors) | 获取已打开编辑器的映射 | — |
+| [`native.action`](#fn-native-action) | 获取 bookedit 的 QAction 动作 | — |
+| [`native.import_module`](#fn-native-import_module) | 导入任意 calibre / Python 模块 | — |
+| [`native.call`](#fn-native-call) | 按路径调用 calibre 原生函数/方法 | — |
+| [`native.describe`](#fn-native-describe) | 查看 calibre 模块/对象的成员与签名 | — |
+| [`native.metadata`](#fn-native-metadata) | 获取 calibre 原生 Metadata 对象 | — |
+
+<a id="fn-native-version"></a>
+
+### `native.version` — calibre 与 Qt 环境版本
+
+**摘要**：返回 calibre、Python、Qt 绑定（PyQt5/PyQt6）的版本信息。
+
+**签名**：
+
+```python
+native.version() -> dict
+```
+
+**详细说明**：不依赖任何 calibre 内部对象，可用于判断当前运行环境，便于在脚本中做版本分支。
+需要的包（在函数内部已导入，脚本中若想直接用可照抄）：
+  from calibre.constants import __version__
+  import sys
+  from PyQt6.QtCore import QT_VERSION_STR  # calibre 5+；calibre 4.x 用 PyQt5
+
+**参数**：
+
+（无参数）
+
+**返回值**：`dict` 字典，包含 calibre（calibre 版本号）、python（Python 版本）、qt（Qt 版本字符串，可能为空）、qt_binding（"PyQt6" / "PyQt5" / 未知）。
+
+**异常**：不会抛出异常：无法获取的字段返回空字符串或“未知”。
+
+**关键词**：`版本`、`环境`、`calibre`、`qt`、`PyQt`、`version`
+
+**示例**：
+
+```python
+info = native.version()
+print(info["calibre"], info["qt_binding"], info["qt"])
+# 原生写法（同样效果）：
+# from calibre.constants import __version__
+# print(__version__)
+```
+
+---
+
+<a id="fn-native-boss"></a>
+
+### `native.boss` — 获取 bookedit 的 Boss 单例
+
+**摘要**：返回 bookedit 的核心控制器 Boss 对象（拥有 save_book、edit_file_requested 等方法）。
+
+**签名**：
+
+```python
+native.boss() -> Boss
+```
+
+**详细说明**：Boss 是 bookedit 的主控制器，几乎所有书籍操作都经由它完成。
+需要的包 / 原生写法：
+  from calibre.gui2.tweak_book.boss import get_boss
+  boss = get_boss()   # calibre 4.x ~ 9.5 也可用 get_boss.boss（本插件已做兼容）
+常用方法（不同版本可能略有增减）：
+  boss.save_book() / boss.is_modified() / boss.gui
+  boss.edit_file_requested(name) / boss.close_editor(name)
+  boss.add_savepoint(msg) / boss.rewind_savepoint()
+  boss.commit_all_editors_to_container() / boss.apply_container_update_to_gui()
+  boss.do_global_undo() / boss.do_global_redo() / boss.check_requested()
+  boss.reorder_spine(items) / boss.delete_requested(spine_items, other_items)
+注意：直接调用原生方法后，若修改了书籍内容，请自行刷新界面（见示例中的
+boss.apply_container_update_to_gui()）。
+
+**参数**：
+
+（无参数）
+
+**返回值**：`Boss` bookedit 的 Boss 单例对象。
+
+**异常**：不在 bookedit 窗口中运行时抛出 IdeError。
+
+**关键词**：`boss`、`原生`、`原生API`、`控制器`、`bookedit`
+
+**示例**：
+
+```python
+boss = native.boss()
+# 原生写法（等价）：
+# from calibre.gui2.tweak_book.boss import get_boss
+# boss = get_boss()
+print(type(boss).__name__, boss.currently_editing)
+boss.add_savepoint("脚本存档点")
+print("当前是否有未保存修改:", book.is_modified())
+```
+
+---
+
+<a id="fn-native-gui"></a>
+
+### `native.gui` — 获取 bookedit 主窗口
+
+**摘要**：返回 bookedit 主窗口（calibre.gui2.tweak_book.ui.Main）对象。
+
+**签名**：
+
+```python
+native.gui() -> Main
+```
+
+**详细说明**：主窗口对象包含预览面板（gui.preview）、文件列表（gui.file_list）、
+中心编辑区（gui.central）、主工具栏动作（gui.action_save 等）。
+需要的包 / 原生写法：
+  from calibre.gui2.tweak_book.ui import Main
+  gui = get_boss().gui
+常用属性：
+  gui.preview           预览面板（Preview）
+  gui.file_list         左侧文件列表
+  gui.central           中间编辑器容器（current_editor 为当前编辑器）
+  gui.action_save       保存动作（isEnabled() 表示是否有未保存修改）
+  gui.actions           全部动作对象（dict：sid -> QAction）
+
+**参数**：
+
+（无参数）
+
+**返回值**：`Main` bookedit 主窗口对象。
+
+**异常**：不在 bookedit 窗口中运行时抛出 IdeError。
+
+**关键词**：`gui`、`主窗口`、`Main`、`原生`、`窗口`
+
+**示例**：
+
+```python
+gui = native.gui()
+# 原生写法（等价）：
+# from calibre.gui2.tweak_book.boss import get_boss
+# gui = get_boss().gui
+print(gui.windowTitle())
+print("保存按钮可用:", gui.action_save.isEnabled())
+preview = gui.preview
+print("预览面板:", type(preview).__name__)
+```
+
+---
+
+<a id="fn-native-container"></a>
+
+### `native.container` — 获取当前书籍容器 Container
+
+**摘要**：返回当前正在编辑的书籍容器 Container（直接访问文件、OPF、spine 的原生对象）。
+
+**签名**：
+
+```python
+native.container() -> Container
+```
+
+**详细说明**：Container 是 calibre 对 EPUB/AZW3 的内部表示，提供大量原生方法：
+  c.opfs / c.opf_name / c.opf_version / c.opf_version_parsed
+  c.mime_map / c.spine_names / c.name_path_map
+  c.has_name(name) / c.has_name_case_insensitive(name)
+  c.raw_data(name, decode=False) / c.open(name) / c.parsed(name)
+  c.add_file(name, data) / c.dirty(name) / c.commit(name)
+  c.remove_from_xml(elem)
+需要的包 / 原生写法：
+  from calibre.gui2.tweak_book import current_container
+  c = current_container()
+  from calibre.ebooks.oeb.polish.container import Container
+修改容器内容后请调用 c.dirty(name) 并刷新界面（boss.apply_container_update_to_gui()）。
+
+**参数**：
+
+（无参数）
+
+**返回值**：`Container` 当前书籍的 Container 对象。
+
+**异常**：未打开书籍时抛出 IdeError。
+
+**关键词**：`container`、`容器`、`原生`、`当前书籍`
+
+**示例**：
+
+```python
+c = native.container()
+# 原生写法（等价）：
+# from calibre.gui2.tweak_book import current_container
+# c = current_container()
+print("OPF:", c.opf_name, "版本:", c.opf_version)
+print("文件数:", len(c.mime_map), "spine:", len(list(c.spine_names)))
+raw = c.raw_data(c.opf_name, decode=False)
+print("OPF 字节数:", len(raw))
+```
+
+---
+
+<a id="fn-native-editors"></a>
+
+### `native.editors` — 获取已打开编辑器的映射
+
+**摘要**：返回 bookedit 的 editors 字典：{书内文件名: 编辑器控件}。
+
+**签名**：
+
+```python
+native.editors() -> dict[str, Editor]
+```
+
+**详细说明**：editors 是 bookedit 的模块级字典，保存当前所有已打开的编辑器标签页。
+每个编辑器控件的常用属性/方法：
+  ed.editor            底层 TextEdit（QPlainTextEdit 子类）
+  ed.syntax            语法（"html" / "css" / "xml" / ...）或 None
+  ed.selected_text     当前选中的文本（属性，不同版本可能是方法）
+  ed.is_modified / ed.is_synced_to_container
+  ed.replace_data(text) / ed.get_raw_data()
+需要的包 / 原生写法：
+  from calibre.gui2.tweak_book import editors
+  eds = editors
+
+**参数**：
+
+（无参数）
+
+**返回值**：`dict` 字典：键为书内文件名，值为编辑器控件。
+
+**异常**：不在 bookedit 中运行时返回空字典。
+
+**关键词**：`editors`、`编辑器`、`映射`、`原生`
+
+**示例**：
+
+```python
+eds = native.editors()
+# 原生写法（等价）：
+# from calibre.gui2.tweak_book import editors as eds
+for name, ed in sorted(eds.items()):
+    print(name, getattr(ed, "syntax", None))
+```
+
+---
+
+<a id="fn-native-action"></a>
+
+### `native.action` — 获取 bookedit 的 QAction 动作
+
+**摘要**：按动作 sid（如 "save-book"、"check-book"）返回 QAction 对象。
+
+**签名**：
+
+```python
+native.action(sid: str) -> QAction
+```
+
+**详细说明**：bookedit 的所有菜单/工具栏动作都注册在 calibre.gui2.tweak_book.actions 中，
+每个动作有一个唯一的 sid。可用 ui.actions() 查看全部 sid。
+QAction 常用方法：trigger()、isEnabled()、isChecked()、setChecked(bool)、
+setEnabled(bool)、setText(str)、isVisible()、setVisible(bool)。
+需要的包 / 原生写法：
+  from calibre.gui2.tweak_book import actions
+  ac = actions.get("save-book")
+  ac = actions["check-book"]
+注意：calibre 4.x 中 actions 也是模块级字典/注册表，接口基本一致。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `sid` | `str` | 是 | — | 动作的 sid，例如 "save-book"、"check-book"、"edit-toc"。 |
+
+**返回值**：`QAction` 对应的 QAction 对象。
+
+**异常**：找不到该 sid 对应的动作时抛出 IdeError。
+
+**关键词**：`action`、`动作`、`QAction`、`原生`、`sid`
+
+**示例**：
+
+```python
+ac = native.action("save-book")
+# 原生写法（等价）：
+# from calibre.gui2.tweak_book import actions
+# ac = actions.get("save-book")
+print("保存按钮是否可用:", ac.isEnabled())
+# 触发动作（等同点击按钮）：
+# ac.trigger()
+```
+
+---
+
+<a id="fn-native-import_module"></a>
+
+### `native.import_module` — 导入任意 calibre / Python 模块
+
+**摘要**：按完整模块路径导入模块并返回模块对象（可导入 calibre 内部模块）。
+
+**签名**：
+
+```python
+native.import_module(name: str) -> module | object
+```
+
+**详细说明**：用于在脚本中动态访问 calibre 的内部实现，例如 calibre.ebooks.oeb.polish.pretty、
+calibre.ebooks.oeb.polish.toc、calibre.gui2.tweak_book.boss 等。
+也可以传入以点分隔的对象路径（如 "calibre.ebooks.oeb.polish.container.Container"）
+返回模块中的类/函数。
+支持的包：任何已安装的 calibre 内部模块与 Python 标准库/第三方库；
+常用写法：
+  import calibre.ebooks.oeb.polish.pretty as pretty
+  from calibre.ebooks.oeb.polish.toc import get_toc
+  from calibre.ebooks.oeb.polish.check.main import run_checks, fix_errors
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | `str` | 是 | — | 模块路径、模块内对象路径，或预置别名（见详细说明）。 |
+
+**返回值**：`module | object` 导入得到的模块或对象。
+
+**异常**：导入失败时抛出 IdeError，附带失败原因。
+
+**关键词**：`import`、`模块`、`原生`、`calibre`、`导入`、`pretty`、`toc`
+
+**示例**：
+
+```python
+pretty = native.import_module("calibre.ebooks.oeb.polish.pretty")
+c = native.container()
+pretty.pretty_all(c)   # 美化全书 HTML/CSS/OPF
+native.boss().apply_container_update_to_gui()
+
+# 原生写法（等价）：
+# from calibre.ebooks.oeb.polish import pretty
+# pretty.pretty_all(current_container())
+
+get_toc = native.import_module("calibre.ebooks.oeb.polish.toc.get_toc")
+```
+
+---
+
+<a id="fn-native-call"></a>
+
+### `native.call` — 按路径调用 calibre 原生函数/方法
+
+**摘要**：用“模块路径.函数名”或“对象路径.方法名”的形式调用 calibre 原生 API。
+
+**签名**：
+
+```python
+native.call(path: str, *args, params: dict = None) -> Any
+```
+
+**详细说明**：可调用任意模块函数，例如：
+  native.call("calibre.ebooks.oeb.polish.pretty.pretty_all", c)
+  native.call("calibre.ebooks.oeb.polish.images.remove_unused_images", c)
+  native.call("calibre.ebooks.oeb.polish.toc.get_toc", c, verify_destinations=False)
+也可以调用对象方法，例如传入对象实例：
+  native.call("boss.save_book")  # 自动以 native.boss() 为对象
+特殊前缀：boss.<方法> / gui.<方法> / container.<方法> 会自动绑定对应对象。
+参数依次作为位置参数传入，keyword 参数用 params 字典传入。
+需要的包：按被调用函数所在模块自动导入（内部使用 importlib）。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `path` | `str` | 是 | — | 点分路径，如 "calibre.ebooks.oeb.polish.pretty.pretty_all" 或 "container.add_file"。 |
+| `args` | `Any` | 否 | — | 按顺序传给目标函数的位置参数。 |
+| `params` | `dict` | 否 | — | 关键字参数字典，默认 None。 |
+
+**返回值**：`Any` 目标函数的返回值。
+
+**异常**：路径无法解析、目标不可调用或调用出错时抛出异常（包装为 IdeError 或原异常）。
+
+**关键词**：`call`、`调用`、`原生`、`calibre`、`函数`、`方法`
+
+**示例**：
+
+```python
+# 调用 calibre 原生美化函数
+native.call("calibre.ebooks.oeb.polish.pretty.pretty_all", native.container())
+native.boss().apply_container_update_to_gui()
+
+# 删除未使用图片
+report = []
+native.call("calibre.ebooks.oeb.polish.images.remove_unused_images", native.container(), report)
+print(report)
+
+# 等价的 import 写法：
+# from calibre.ebooks.oeb.polish.images import remove_unused_images
+# from calibre.gui2.tweak_book import current_container
+# remove_unused_images(current_container(), report)
+```
+
+---
+
+<a id="fn-native-describe"></a>
+
+### `native.describe` — 查看 calibre 模块/对象的成员与签名
+
+**摘要**：列出某个 calibre 模块或对象的公开成员（函数、类、常量），用于发现可用原生 API。
+
+**签名**：
+
+```python
+native.describe(name: str) -> list[dict]
+```
+
+**详细说明**：当你不确定 calibre 内部模块有哪些函数时，可用本函数查看（类似 IDE 补全）：
+  native.describe("calibre.ebooks.oeb.polish.pretty")
+返回列表，每项为 {"name": 成员名, "signature": 调用签名, "summary": 首行说明}。
+可传入模块路径或对象路径（如 "calibre.ebooks.oeb.polish.container.Container"）。
+需要的包：由函数内部用 importlib + inspect 导入并解析。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | `str` | 是 | — | 模块或对象路径。 |
+
+**返回值**：`list[dict]` 成员列表，每项含 name / signature / summary。
+
+**异常**：路径无法导入时抛出 IdeError。
+
+**关键词**：`describe`、`成员`、`帮助`、`API`、`原生`
+
+**示例**：
+
+```python
+for m in native.describe("calibre.ebooks.oeb.polish.pretty"):
+    print(m["signature"] or m["name"], "-", m["summary"])
+
+# 等价的原生写法：
+# import inspect, calibre.ebooks.oeb.polish.pretty as pretty
+# print([n for n in dir(pretty) if not n.startswith("_")])
+```
+
+---
+
+<a id="fn-native-metadata"></a>
+
+### `native.metadata` — 获取 calibre 原生 Metadata 对象
+
+**摘要**：返回当前书籍的 calibre Metadata 对象（mi），可直接读写其属性。
+
+**签名**：
+
+```python
+native.metadata() -> Metadata
+```
+
+**详细说明**：当前书籍容器 c.mi 是一个 calibre.ebooks.metadata.book.base.Metadata 对象，
+包含 title、authors、publisher、tags、languages、series、identifiers、comments 等字段。
+本函数返回该对象本身（不是字典），修改其属性后需写回 OPF 并保存才会生效；
+通常更推荐使用 book.metadata()/book.set_title() 等封装函数。
+需要的包（原生写法）：
+  from calibre.gui2.tweak_book import current_container
+  mi = current_container().mi
+
+**参数**：
+
+（无参数）
+
+**返回值**：`Metadata` calibre 的 Metadata 对象。
+
+**异常**：未打开书籍时抛出 IdeError。
+
+**关键词**：`metadata`、`元数据`、`Metadata`、`mi`、`原生`
+
+**示例**：
+
+```python
+mi = native.metadata()
+# 原生写法（等价）：
+# from calibre.gui2.tweak_book import current_container
+# mi = current_container().mi
+print(mi.title, list(mi.authors), mi.publisher)
+print("语言:", mi.languages, "标签:", mi.tags)
+```
+
+---
+
+<a id="group-dialog"></a>
+
+## 交互对话框（`dialog`）
+
+弹出 Qt 对话框与选择窗口：文本/数字输入、单选/多选列表、勾选列表、拖拽排序列表、文件/目录选择、表单、确认与消息提示。取消时返回 None。
+
+**本组函数索引**：
+
+| 函数 | 说明 | 修改书籍 |
+|---|---|---|
+| [`dialog.text_input`](#fn-dialog-text_input) | 文本输入框 | — |
+| [`dialog.text_area`](#fn-dialog-text_area) | 多行文本输入框 | — |
+| [`dialog.number_input`](#fn-dialog-number_input) | 数字输入框 | — |
+| [`dialog.choose`](#fn-dialog-choose) | 列表选择 | — |
+| [`dialog.checklist`](#fn-dialog-checklist) | 勾选列表 | — |
+| [`dialog.reorder`](#fn-dialog-reorder) | 元素排序列表 | — |
+| [`dialog.pick_files`](#fn-dialog-pick_files) | 多文件选择器 | — |
+| [`dialog.pick_file`](#fn-dialog-pick_file) | 单文件选择器 | — |
+| [`dialog.save_file`](#fn-dialog-save_file) | 保存文件选择器 | — |
+| [`dialog.pick_dir`](#fn-dialog-pick_dir) | 文件夹选择器 | — |
+| [`dialog.confirm`](#fn-dialog-confirm) | 确认对话框 | — |
+| [`dialog.message`](#fn-dialog-message) | 消息提示框 | — |
+| [`dialog.form`](#fn-dialog-form) | 表单对话框 | — |
+
+<a id="fn-dialog-text_input"></a>
+
+### `dialog.text_input` — 文本输入框
+
+**摘要**：弹出单行文本输入框，让用户输入一段文本并返回；取消返回 None。
+
+**签名**：
+
+```python
+dialog.text_input(title: str, prompt: str = None, default: str = "", placeholder: str = "", password: bool = False) -> str | None
+```
+
+**详细说明**：使用 QLineEdit 加「确定 / 取消」按钮的标准对话框：
+  title       对话框标题
+  prompt      标题下方的提示文字（可选）
+  default     输入框里的初始文本
+  placeholder 输入框为空时显示的灰色占位提示
+  password=True 时输入内容以圆点隐藏（密码框）
+需要的包（函数内部已导入，脚本中也可直接用 Qt 自己写）：
+  from PyQt5.QtWidgets import QDialog, QLineEdit,
+      QDialogButtonBox, QVBoxLayout, QLabel          # calibre 4.x
+  from qt.core import QDialog, QLineEdit,
+      QDialogButtonBox, QVBoxLayout, QLabel          # calibre 5+ / 9.x
+说明：用户点「确定」时即使内容为空也会返回 ""（空字符串）；只有点「取消」或关闭窗口才返回 None，脚本里请用 `if name is not None:` 判断。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 是 | — | 对话框标题。 |
+| `prompt` | `str` | 否 | — | 标题下方的提示文字，默认无。 |
+| `default` | `str` | 否 | `` | 初始文本，默认空字符串。 |
+| `placeholder` | `str` | 否 | `` | 空输入框中的占位提示文字，默认无。 |
+| `password` | `bool` | 否 | `False` | 是否以密码方式隐藏输入内容，默认 False。 |
+
+**返回值**：`str | None` 用户输入的文本（str）；点击取消或关闭窗口时返回 None。
+
+**异常**：没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`输入框`、`文本框`、`输入`、`text_input`、`lineedit`、`对话框`、`dialog`
+
+**示例**：
+
+```python
+name = dialog.text_input("重命名章节", "请输入新的章节标题：",
+                         default="第一章", placeholder="例如：序章")
+if name is not None:
+    print("新标题:", name)
+else:
+    print("已取消")
+```
+
+---
+
+<a id="fn-dialog-text_area"></a>
+
+### `dialog.text_area` — 多行文本输入框
+
+**摘要**：弹出多行文本输入框（QPlainTextEdit），让用户输入或编辑大段文本；取消返回 None。
+
+**签名**：
+
+```python
+dialog.text_area(title: str, prompt: str = None, default: str = "", rows: int = 8) -> str | None
+```
+
+**详细说明**：与 dialog.text_input 类似，但使用多行文本框，适合让用户输入一段说明、一段 HTML 片段或编辑多行文本。
+  title    对话框标题
+  prompt   标题下方的提示文字（可选）
+  default  文本框初始内容
+  rows     文本框显示的约略行数（决定高度），默认 8
+需要的包：
+  from PyQt5.QtWidgets import QPlainTextEdit      # calibre 4.x
+  from qt.core import QPlainTextEdit              # calibre 5+ / 9.x
+说明：用户点「确定」返回文本框中的全部文本（可能为空字符串）；点「取消」或关闭窗口返回 None。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 是 | — | 对话框标题。 |
+| `prompt` | `str` | 否 | — | 标题下方的提示文字，默认无。 |
+| `default` | `str` | 否 | `` | 初始文本，默认空字符串。 |
+| `rows` | `int` | 否 | `8` | 文本框约略显示的行数，默认 8。 |
+
+**返回值**：`str | None` 用户输入的文本（str）；点击取消或关闭窗口时返回 None。
+
+**异常**：没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`多行`、`文本域`、`文本区`、`textarea`、`text_area`、`对话框`
+
+**示例**：
+
+```python
+html = dialog.text_area("编辑 HTML 片段", "可以直接修改下面的内容：",
+                        default=files.read("OEBPS/text/ch1.xhtml"), rows=12)
+if html is not None:
+    files.write("OEBPS/text/ch1.xhtml", html)
+```
+
+---
+
+<a id="fn-dialog-number_input"></a>
+
+### `dialog.number_input` — 数字输入框
+
+**摘要**：弹出数字输入框（整数或小数），返回用户输入的数字；取消返回 None。
+
+**签名**：
+
+```python
+dialog.number_input(title: str, prompt: str = None, default: float = 0, minimum: float = None, maximum: float = None, decimals: int = 0) -> int | float | None
+```
+
+**详细说明**：使用 QSpinBox（decimals=0，整数）或 QDoubleSpinBox（decimals>0，小数）。
+  title    对话框标题
+  prompt   标题下方的提示文字（可选）
+  default  初始数值
+  minimum / maximum  允许的最小 / 最大值（不传则使用 Qt 默认范围）
+  decimals 小数位数；0 表示整数输入框，>0 表示小数输入框（默认 0）
+需要的包：
+  from PyQt5.QtWidgets import QSpinBox, QDoubleSpinBox   # calibre 4.x
+  from qt.core import QSpinBox, QDoubleSpinBox           # calibre 5+ / 9.x
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 是 | — | 对话框标题。 |
+| `prompt` | `str` | 否 | — | 标题下方的提示文字，默认无。 |
+| `default` | `float` | 否 | `0` | 初始数值，默认 0。 |
+| `minimum` | `float` | 否 | — | 允许的最小值，默认不限制（使用 Qt 默认范围）。 |
+| `maximum` | `float` | 否 | — | 允许的最大值，默认不限制（使用 Qt 默认范围）。 |
+| `decimals` | `int` | 否 | `0` | 小数位数；0 为整数输入框，>0 为小数输入框，默认 0。 |
+
+**返回值**：`int | float | None` 用户输入的 int（decimals=0）或 float（decimals>0）；取消时返回 None。
+
+**异常**：没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`数字`、`数值`、`整数`、`小数`、`number_input`、`spinbox`、`对话框`
+
+**示例**：
+
+```python
+count = dialog.number_input("请输入要拆分的章节数", "范围 2~20：",
+                            default=2, minimum=2, maximum=20)
+if count is not None:
+    print("每章拆成", count, "份")
+ratio = dialog.number_input("缩放比例", default=1.0, minimum=0.1, maximum=2.0, decimals=2)
+```
+
+---
+
+<a id="fn-dialog-choose"></a>
+
+### `dialog.choose` — 列表选择
+
+**摘要**：弹出一个列表窗口，让用户从列表中选择一项或多项，返回选择的项；取消返回 None。
+
+**签名**：
+
+```python
+dialog.choose(title: str, items: list | tuple, prompt: str = None, multi: bool = False, default=None, allow_empty: bool = False) -> str | list | None
+```
+
+**详细说明**：使用 QListWidget 展示候选项：
+  title   窗口标题
+  items   候选项列表（可以是字符串，也可以是数字等任意值，返回时保留原值）
+  prompt  标题下方的提示文字（可选）
+  multi   False 单选（返回一个值）；True 多选（按住 Ctrl/Shift 选择，返回列表）
+  default 默认选中的项（单选时按值匹配；不传则默认选中第一项）
+  allow_empty  multi=True 时是否允许不选任何项就确定，默认 False
+单选时双击条目等同于点击「确定」。
+需要的包：
+  from PyQt5.QtWidgets import QListWidget, QAbstractItemView   # calibre 4.x
+  from qt.core import QListWidget, QAbstractItemView           # calibre 5+ / 9.x
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 是 | — | 窗口标题。 |
+| `items` | `list \| tuple` | 是 | — | 候选项列表。 |
+| `prompt` | `str` | 否 | — | 标题下方的提示文字，默认无。 |
+| `multi` | `bool` | 否 | `False` | 是否允许多选，默认 False（单选）。 |
+| `default` | `任意` | 否 | — | 默认选中的项（单选时有效），默认不指定。 |
+| `allow_empty` | `bool` | 否 | `False` | 多选时是否允许不选任何项，默认 False。 |
+
+**返回值**：`str | list | None` 单选时返回选中项（保留 items 中的原值）；多选时返回选中项列表（按列表顺序）；点击取消或关闭窗口返回 None。
+
+**异常**：items 为空或传了字符串而非列表时抛出 IdeError。没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`列表`、`选择`、`单选`、`多选`、`choose`、`list`、`对话框`
+
+**示例**：
+
+```python
+chapter = dialog.choose("选择要跳转的章节",
+                        [c["title"] for c in book.chapters()])
+if chapter:
+    print("选择了:", chapter)
+# 多选示例
+chosen = dialog.choose("选择要处理的章节", book.files(), multi=True)
+```
+
+---
+
+<a id="fn-dialog-checklist"></a>
+
+### `dialog.checklist` — 勾选列表
+
+**摘要**：弹出带复选框的列表，让用户勾选需要的项，返回被勾选的项列表；取消返回 None。
+
+**签名**：
+
+```python
+dialog.checklist(title: str, items: list | tuple, prompt: str = None, checked: list = None) -> list | None
+```
+
+**详细说明**：每个列表项前有复选框，可逐项勾选；窗口上方提供「全选」「取消全选」按钮。
+  title    窗口标题
+  items    候选项列表（字符串或任意值，返回时保留原值）
+  prompt   标题下方的提示文字（可选）
+  checked  初始已勾选的项（值或字符串形式的列表，可选）
+需要的包：
+  from PyQt5.QtWidgets import QListWidget, QListWidgetItem   # calibre 4.x
+  from qt.core import QListWidget, QListWidgetItem           # calibre 5+ / 9.x
+  from PyQt5.QtCore import Qt                                # calibre 4.x
+  from qt.core import Qt                                     # calibre 5+ / 9.x
+  item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+  item.setCheckState(Qt.CheckState.Checked)
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 是 | — | 窗口标题。 |
+| `items` | `list \| tuple` | 是 | — | 候选项列表。 |
+| `prompt` | `str` | 否 | — | 标题下方的提示文字，默认无。 |
+| `checked` | `list` | 否 | — | 初始已勾选的项（值或字符串形式），默认没有勾选。 |
+
+**返回值**：`list | None` 被勾选的项列表（按列表原顺序，保留 items 中的原值；可以为空列表）；取消时返回 None。
+
+**异常**：items 为空或传了字符串而非列表时抛出 IdeError。没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`勾选`、`复选框`、`多选`、`checklist`、`checkbox`、`对话框`
+
+**示例**：
+
+```python
+chapters = [c["name"] for c in book.chapters()]
+picked = dialog.checklist("选择要清理的章节", chapters, checked=chapters[:1])
+if picked is not None:
+    for name in picked:
+        print("将清理:", name)
+```
+
+---
+
+<a id="fn-dialog-reorder"></a>
+
+### `dialog.reorder` — 元素排序列表
+
+**摘要**：弹出可排序的列表窗口，让用户拖拽或用按钮调整元素顺序，返回调整后的列表；取消返回 None。
+
+**签名**：
+
+```python
+dialog.reorder(title: str, items: list | tuple, prompt: str = None) -> list | None
+```
+
+**详细说明**：使用可拖拽排序的 QListWidget：
+  title   窗口标题
+  items   要排序的元素列表（字符串或任意值，返回时保留原值）
+  prompt  标题下方的操作提示文字（可选）
+操作方式：
+  1. 直接用鼠标拖拽列表项到新的位置；
+  2. 选中一项后点击「上移」「下移」「置顶」「置底」按钮；
+  3. 点「确定」返回调整后的顺序，点「取消」返回 None。
+items 少于 2 个时不会弹出窗口，直接返回原列表的副本。
+需要的包：
+  from PyQt5.QtWidgets import QListWidget, QAbstractItemView   # calibre 4.x
+  from qt.core import QListWidget, QAbstractItemView           # calibre 5+ / 9.x
+  lw.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)  # PyQt6 写法
+  lw.setDragDropMode(QAbstractItemView.InternalMove)               # PyQt5 旧版写法
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 是 | — | 窗口标题。 |
+| `items` | `list \| tuple` | 是 | — | 要排序的元素列表（按初始顺序显示）。 |
+| `prompt` | `str` | 否 | — | 标题下方的操作提示文字，默认显示拖拽/按钮操作提示。 |
+
+**返回值**：`list | None` 按新顺序排列的元素列表（保留 items 中的原值）；点击取消或关闭窗口返回 None。
+
+**异常**：items 为字符串而非列表时抛出 IdeError。没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`排序`、`调整顺序`、`拖拽`、`reorder`、`order`、`dialog`
+
+**示例**：
+
+```python
+import os
+paths = dialog.pick_files("选择图片", "图片 (*.png *.jpg *.jpeg *.gif *.webp);;所有文件 (*)")
+if paths:
+    paths = dialog.reorder("调整图片顺序（可拖拽）", paths)
+    if paths is not None:
+        for i, p in enumerate(paths):
+            print(i + 1, os.path.basename(p))
+            # 按新顺序添加进书籍：
+            # files.add("OEBPS/images/img_%02d%s" % (i, os.path.splitext(p)[1]),
+            #           open(p, "rb").read())
+```
+
+---
+
+<a id="fn-dialog-pick_files"></a>
+
+### `dialog.pick_files` — 多文件选择器
+
+**摘要**：弹出文件选择器（可多选），返回用户选择的文件路径列表；取消返回 None。
+
+**签名**：
+
+```python
+dialog.pick_files(title: str = "选择文件", filters: str = "所有文件 (*)", start_dir: str = None, multiple: bool = True, native: bool = False) -> list[str] | str | None
+```
+
+**详细说明**：使用 QFileDialog 打开文件选择窗口，默认允许按住 Ctrl/Shift 多选。
+  title     窗口标题
+  filters   文件类型过滤器，Qt 语法，用 ";;" 分隔多组，例如
+            "图片 (*.png *.jpg *.jpeg);;所有文件 (*)"
+  start_dir 打开时的初始目录（可选）
+  multiple  是否允许多选，默认 True；False 时返回单个路径字符串
+  native    True 时使用系统原生文件对话框，默认 False（使用 Qt 自绘对话框，
+            在 bookedit/IDE 的 Web 界面里更稳定）
+需要的包：
+  from PyQt5.QtWidgets import QFileDialog              # calibre 4.x
+  from qt.core import QFileDialog                      # calibre 5+ / 9.x
+原生接口写法：
+  paths, _ = QFileDialog.getOpenFileNames(self, "选择文件", "/home", "图片 (*.png)")
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 否 | `选择文件` | 窗口标题，默认 "选择文件"。 |
+| `filters` | `str` | 否 | `所有文件 (*)` | 文件类型过滤器，Qt 语法（如 "图片 (*.png *.jpg);;所有文件 (*)"），默认 "所有文件 (*)"。 |
+| `start_dir` | `str` | 否 | — | 初始目录，默认 None（由系统决定）。 |
+| `multiple` | `bool` | 否 | `True` | 是否允许多选，默认 True。 |
+| `native` | `bool` | 否 | `False` | 是否使用系统原生对话框，默认 False（Qt 自绘，更稳定）。 |
+
+**返回值**：`list[str] | str | None` 多个路径的列表（multiple=True）；multiple=False 时返回单个路径字符串；取消时返回 None。
+
+**异常**：没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`文件`、`文件选择`、`多选`、`pick_files`、`filedialog`、`对话框`
+
+**示例**：
+
+```python
+import os
+paths = dialog.pick_files("选择要添加的图片",
+                          "图片 (*.png *.jpg *.jpeg *.gif);;所有文件 (*)",
+                          start_dir=os.path.expanduser("~"))
+if paths:
+    for p in paths:
+        print(p)
+```
+
+---
+
+<a id="fn-dialog-pick_file"></a>
+
+### `dialog.pick_file` — 单文件选择器
+
+**摘要**：弹出文件选择器（只能选一个文件），返回选中的文件路径；取消返回 None。
+
+**签名**：
+
+```python
+dialog.pick_file(title: str = "选择文件", filters: str = "所有文件 (*)", start_dir: str = None, native: bool = False) -> str | None
+```
+
+**详细说明**：与 dialog.pick_files 相同，但只允许选择一个文件，返回单个路径字符串。
+  title     窗口标题
+  filters   文件类型过滤器，Qt 语法，例如 "EPUB 电子书 (*.epub);;所有文件 (*)"
+  start_dir 初始目录（可选）
+  native    True 时使用系统原生文件对话框，默认 False
+需要的包：
+  from PyQt5.QtWidgets import QFileDialog              # calibre 4.x
+  from qt.core import QFileDialog                      # calibre 5+ / 9.x
+原生接口写法：
+  path, _ = QFileDialog.getOpenFileName(self, "选择文件", "/home", "EPUB (*.epub)")
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 否 | `选择文件` | 窗口标题，默认 "选择文件"。 |
+| `filters` | `str` | 否 | `所有文件 (*)` | 文件类型过滤器，默认 "所有文件 (*)"。 |
+| `start_dir` | `str` | 否 | — | 初始目录，默认 None。 |
+| `native` | `bool` | 否 | `False` | 是否使用系统原生对话框，默认 False。 |
+
+**返回值**：`str | None` 选中的文件路径字符串；取消时返回 None。
+
+**异常**：没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`文件`、`文件选择`、`单选`、`pick_file`、`filedialog`、`对话框`
+
+**示例**：
+
+```python
+path = dialog.pick_file("选择封面图片", "图片 (*.png *.jpg *.jpeg)")
+if path:
+    print("已选择封面:", path)
+```
+
+---
+
+<a id="fn-dialog-save_file"></a>
+
+### `dialog.save_file` — 保存文件选择器
+
+**摘要**：弹出「另存为」文件选择器，返回用户指定的保存路径；取消返回 None。
+
+**签名**：
+
+```python
+dialog.save_file(title: str = "保存文件", filename: str = "", filters: str = "所有文件 (*)", start_dir: str = None, native: bool = False) -> str | None
+```
+
+**详细说明**：使用 QFileDialog 的保存模式，允许输入或选择保存位置。
+  title     窗口标题
+  filename  默认文件名（可只写文件名，也可带目录或完整路径）
+  filters   文件类型过滤器，Qt 语法，例如 "Python 脚本 (*.py);;所有文件 (*)"
+  start_dir 初始目录（可选；filename 带目录时以 filename 为准）
+  native    True 时使用系统原生文件对话框，默认 False
+注意：函数不会自动写文件，只返回路径；写文件请用 Python 的 open() 或 files.write()。
+需要的包：
+  from PyQt5.QtWidgets import QFileDialog              # calibre 4.x
+  from qt.core import QFileDialog                      # calibre 5+ / 9.x
+原生接口写法：
+  path, _ = QFileDialog.getSaveFileName(self, "保存", "out.txt", "文本 (*.txt)")
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 否 | `保存文件` | 窗口标题，默认 "保存文件"。 |
+| `filename` | `str` | 否 | `` | 默认文件名（可带目录），默认空。 |
+| `filters` | `str` | 否 | `所有文件 (*)` | 文件类型过滤器，默认 "所有文件 (*)"。 |
+| `start_dir` | `str` | 否 | — | 初始目录，默认 None。 |
+| `native` | `bool` | 否 | `False` | 是否使用系统原生对话框，默认 False。 |
+
+**返回值**：`str | None` 用户指定的保存路径字符串；取消时返回 None。
+
+**异常**：没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`保存`、`另存为`、`save_file`、`filedialog`、`导出`、`对话框`
+
+**示例**：
+
+```python
+path = dialog.save_file("导出章节文本", "chapter.txt", "文本文件 (*.txt);;所有文件 (*)")
+if path:
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text.strip_tags(files.read("OEBPS/text/ch1.xhtml")))
+```
+
+---
+
+<a id="fn-dialog-pick_dir"></a>
+
+### `dialog.pick_dir` — 文件夹选择器
+
+**摘要**：弹出目录选择窗口，返回用户选择的文件夹路径；取消返回 None。
+
+**签名**：
+
+```python
+dialog.pick_dir(title: str = "选择文件夹", start_dir: str = None, native: bool = False) -> str | None
+```
+
+**详细说明**：使用 QFileDialog 的目录模式（只显示目录），只能选择一个文件夹。
+  title     窗口标题
+  start_dir 初始目录（可选）
+  native    True 时使用系统原生目录对话框，默认 False
+需要的包：
+  from PyQt5.QtWidgets import QFileDialog              # calibre 4.x
+  from qt.core import QFileDialog                      # calibre 5+ / 9.x
+原生接口写法：
+  QFileDialog.getExistingDirectory(self, "选择文件夹", "/home")
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 否 | `选择文件夹` | 窗口标题，默认 "选择文件夹"。 |
+| `start_dir` | `str` | 否 | — | 初始目录，默认 None。 |
+| `native` | `bool` | 否 | `False` | 是否使用系统原生对话框，默认 False。 |
+
+**返回值**：`str | None` 选中的文件夹路径字符串；取消时返回 None。
+
+**异常**：没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`文件夹`、`目录`、`选择目录`、`pick_dir`、`filedialog`、`对话框`
+
+**示例**：
+
+```python
+folder = dialog.pick_dir("选择图片所在文件夹", start_dir="/home")
+if folder:
+    print("文件夹:", folder)
+```
+
+---
+
+<a id="fn-dialog-confirm"></a>
+
+### `dialog.confirm` — 确认对话框
+
+**摘要**：弹出「确定 / 取消」确认框，用户点确定返回 True，点取消或关闭返回 False。
+
+**签名**：
+
+```python
+dialog.confirm(title: str, message: str, ok_text: str = "确定", cancel_text: str = "取消") -> bool
+```
+
+**详细说明**：使用 QMessageBox 显示确认问题。
+  title        窗口标题
+  message      确认内容
+  ok_text      确定按钮文字，默认「确定」
+  cancel_text  取消按钮文字，默认「取消」
+需要的包：
+  from PyQt5.QtWidgets import QMessageBox               # calibre 4.x
+  from qt.core import QMessageBox                       # calibre 5+ / 9.x
+原生接口写法：
+  box = QMessageBox(self); box.setWindowTitle("确认")
+  box.setText("确定要删除吗？")
+  box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+  if box.exec_() == QMessageBox.Yes: ...
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 是 | — | 窗口标题。 |
+| `message` | `str` | 是 | — | 确认内容。 |
+| `ok_text` | `str` | 否 | `确定` | 确定按钮文字，默认 "确定"。 |
+| `cancel_text` | `str` | 否 | `取消` | 取消按钮文字，默认 "取消"。 |
+
+**返回值**：`bool` 用户点击「确定」返回 True；点击「取消」或关闭窗口返回 False。
+
+**异常**：没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`确认`、`确认框`、`提问`、`confirm`、`messagebox`、`对话框`
+
+**示例**：
+
+```python
+if dialog.confirm("确认删除", "确定要删除所有未使用的 CSS 吗？", ok_text="删除"):
+    polish.remove_unused_css()
+```
+
+---
+
+<a id="fn-dialog-message"></a>
+
+### `dialog.message` — 消息提示框
+
+**摘要**：弹出消息提示框（信息 / 警告 / 错误），等待用户点击确定后返回。
+
+**签名**：
+
+```python
+dialog.message(title: str, message: str, level: str = "info") -> None
+```
+
+**详细说明**：使用 QMessageBox 显示一条提示消息。
+  title    窗口标题
+  message  消息内容
+  level    图标级别："info"（默认）、"warning"、"error"、"question"
+需要的包：
+  from PyQt5.QtWidgets import QMessageBox               # calibre 4.x
+  from qt.core import QMessageBox                       # calibre 5+ / 9.x
+原生接口写法：
+  QMessageBox.information(self, "提示", "处理完成")
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 是 | — | 窗口标题。 |
+| `message` | `str` | 是 | — | 消息内容。 |
+| `level` | `str` | 否 | `info` | 图标级别："info"、"warning"、"error"、"question"，默认 "info"。 |
+
+**返回值**：`None` 无返回值（None）。
+
+**异常**：没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`消息`、`提示`、`警告`、`错误`、`message`、`messagebox`、`对话框`
+
+**示例**：
+
+```python
+dialog.message("处理完成", "共修改了 3 个章节。", "info")
+dialog.message("注意", "有 2 个文件无法读取。", "warning")
+```
+
+---
+
+<a id="fn-dialog-form"></a>
+
+### `dialog.form` — 表单对话框
+
+**摘要**：弹出由多个字段组成的表单窗口（文本、多行文本、数字、勾选、下拉选择、密码），返回填写的字典；取消返回 None。
+
+**签名**：
+
+```python
+dialog.form(title: str, fields: list[dict], prompt: str = None, ok_text: str = "确定") -> dict | None
+```
+
+**详细说明**：fields 是一个列表，每个元素是一个字段描述字典：
+  name      字段键名（返回字典中的键，必填）
+  label     显示在左侧的标签（默认用 name）
+  type      字段类型（默认 "text"）：
+              "text"       单行文本（QLineEdit）
+              "password"   密码输入框（QLineEdit，内容隐藏）
+              "multiline"  多行文本（QPlainTextEdit）
+              "int"        整数（QSpinBox）
+              "float"      小数（QDoubleSpinBox）
+              "bool"       复选框（QCheckBox）
+              "choice"     下拉选择（QComboBox）
+  default   默认值（可选）
+  choices   type="choice" 时的选项列表：["A", "B"] 或 [("值", "显示文本"), ...]
+  min / max type="int"/"float" 时的取值范围（可选）
+  decimals  type="float" 时的小数位数（默认 2）
+  rows      type="multiline" 时文本框约略行数（默认 4）
+  required  True 时该项必须填写/非空，否则「确定」按钮不可点
+  help      字段提示（显示为控件的鼠标悬停提示）
+需要引入的包（脚本中若想自己写类似表单时需要）：
+  from PyQt5.QtWidgets import (QDialog, QFormLayout, QLineEdit, QPlainTextEdit,
+      QCheckBox, QComboBox, QSpinBox, QDoubleSpinBox, QDialogButtonBox)  # calibre 4.x
+  from qt.core import (QDialog, QFormLayout, QLineEdit, QPlainTextEdit,
+      QCheckBox, QComboBox, QSpinBox, QDoubleSpinBox, QDialogButtonBox)  # calibre 5+ / 9.x
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 是 | — | 窗口标题。 |
+| `fields` | `list[dict]` | 是 | — | 字段描述列表，每个字段含 name、label、type、default、choices 等键。 |
+| `prompt` | `str` | 否 | — | 标题下方的提示文字，默认无。 |
+| `ok_text` | `str` | 否 | `确定` | 确定按钮文字，默认 "确定"。 |
+
+**返回值**：`dict | None` 字典，键为各字段的 name，值为用户填写/选择的内容；取消时返回 None。
+
+**异常**：fields 为空或缺少 name、type 不支持时抛出 IdeError。没有运行中的 Qt 应用时抛出 IdeError。
+
+**关键词**：`表单`、`多字段`、`输入`、`form`、`dialog`、`对话框`
+
+**示例**：
+
+```python
+res = dialog.form("插入新章节", [
+    {"name": "title", "label": "章节标题", "default": "新章节", "required": True},
+    {"name": "author", "label": "作者", "default": ""},
+    {"name": "content", "label": "正文内容", "type": "multiline", "rows": 6},
+    {"name": "level", "label": "标题级别", "type": "choice",
+     "choices": [("h1", "一级标题"), ("h2", "二级标题")], "default": "h1"},
+    {"name": "append", "label": "追加到书末", "type": "bool", "default": True},
+    {"name": "count", "label": "重复次数", "type": "int", "default": 1, "min": 1, "max": 10},
+])
+if res is not None:
+    print(res["title"], res["append"], res["count"])
+```
+
+---
+
 <a id="alphabetical-index"></a>
 
 ## 全部函数索引（按字母排序）
@@ -4413,6 +5701,7 @@ for f in app.help("css"):
 | [`book.opf_name`](#fn-book-opf_name) | OPF 文件名称 | 书籍与容器 | 返回当前书籍内容包（OPF）文件的书内名称。 | — |
 | [`book.path`](#fn-book-path) | 书籍文件路径 | 书籍与容器 | 返回当前书籍在磁盘上的文件路径（或解包文件夹路径）。 | — |
 | [`book.redo`](#fn-book-redo) | 重做操作 | 书籍与容器 | 重做最近一次被撤销的书籍级操作（「撤销到之后」）。 | 是 |
+| [`book.reorder_spine`](#fn-book-reorder_spine) | 调整阅读顺序（重排 spine） | 书籍与容器 | 把指定的书内文件按给定顺序移到 spine 前面，其余文件保持原有相对顺序。 | 是 |
 | [`book.rewind`](#fn-book-rewind) | 回退到存档点 | 书籍与容器 | 丢弃当前存档点之后的所有修改，回退到上一个存档点。 | 是 |
 | [`book.save`](#fn-book-save) | 保存书籍 | 书籍与容器 | 把当前书籍保存到磁盘（保存操作在后台异步进行）。 | 是 |
 | [`book.set_authors`](#fn-book-set_authors) | 修改作者 | 书籍与容器 | 修改当前书籍的作者列表。 | 是 |
@@ -4423,6 +5712,19 @@ for f in app.help("css"):
 | [`check.fix`](#fn-check-fix) | 自动修复检查发现的问题 | 书籍检查 | 自动修复检查结果中可自动修复的问题（需先传入 check.run() 的结果）。 | 是 |
 | [`check.run`](#fn-check-run) | 运行书籍检查 | 书籍检查 | 运行 bookedit 的全部检查项，返回问题列表（不弹出检查面板）。 | — |
 | [`check.show`](#fn-check-show) | 打开检查面板并运行检查 | 书籍检查 | 在 bookedit 中打开「检查书籍」面板并运行检查（与点击按钮效果相同）。 | — |
+| [`dialog.checklist`](#fn-dialog-checklist) | 勾选列表 | 交互对话框 | 弹出带复选框的列表，让用户勾选需要的项，返回被勾选的项列表；取消返回 None。 | — |
+| [`dialog.choose`](#fn-dialog-choose) | 列表选择 | 交互对话框 | 弹出一个列表窗口，让用户从列表中选择一项或多项，返回选择的项；取消返回 None。 | — |
+| [`dialog.confirm`](#fn-dialog-confirm) | 确认对话框 | 交互对话框 | 弹出「确定 / 取消」确认框，用户点确定返回 True，点取消或关闭返回 False。 | — |
+| [`dialog.form`](#fn-dialog-form) | 表单对话框 | 交互对话框 | 弹出由多个字段组成的表单窗口（文本、多行文本、数字、勾选、下拉选择、密码），返回填写的字典；取消返回 None。 | — |
+| [`dialog.message`](#fn-dialog-message) | 消息提示框 | 交互对话框 | 弹出消息提示框（信息 / 警告 / 错误），等待用户点击确定后返回。 | — |
+| [`dialog.number_input`](#fn-dialog-number_input) | 数字输入框 | 交互对话框 | 弹出数字输入框（整数或小数），返回用户输入的数字；取消返回 None。 | — |
+| [`dialog.pick_dir`](#fn-dialog-pick_dir) | 文件夹选择器 | 交互对话框 | 弹出目录选择窗口，返回用户选择的文件夹路径；取消返回 None。 | — |
+| [`dialog.pick_file`](#fn-dialog-pick_file) | 单文件选择器 | 交互对话框 | 弹出文件选择器（只能选一个文件），返回选中的文件路径；取消返回 None。 | — |
+| [`dialog.pick_files`](#fn-dialog-pick_files) | 多文件选择器 | 交互对话框 | 弹出文件选择器（可多选），返回用户选择的文件路径列表；取消返回 None。 | — |
+| [`dialog.reorder`](#fn-dialog-reorder) | 元素排序列表 | 交互对话框 | 弹出可排序的列表窗口，让用户拖拽或用按钮调整元素顺序，返回调整后的列表；取消返回 None。 | — |
+| [`dialog.save_file`](#fn-dialog-save_file) | 保存文件选择器 | 交互对话框 | 弹出「另存为」文件选择器，返回用户指定的保存路径；取消返回 None。 | — |
+| [`dialog.text_area`](#fn-dialog-text_area) | 多行文本输入框 | 交互对话框 | 弹出多行文本输入框（QPlainTextEdit），让用户输入或编辑大段文本；取消返回 None。 | — |
+| [`dialog.text_input`](#fn-dialog-text_input) | 文本输入框 | 交互对话框 | 弹出单行文本输入框，让用户输入一段文本并返回；取消返回 None。 | — |
 | [`editor.change_case`](#fn-editor-change_case) | 转换选中文本大小写 | 编辑器操作 | 把选中的文本转换为小写、大写、首字母大写等。 | 是 |
 | [`editor.close`](#fn-editor-close) | 关闭编辑器标签页 | 编辑器操作 | 关闭指定文件的编辑器标签页（不传文件名则关闭当前标签页）。 | — |
 | [`editor.commit`](#fn-editor-commit) | 把编辑器内容提交到容器 | 编辑器操作 | 把编辑器里尚未提交的修改写回书籍容器（不保存到磁盘）。 | 是 |
@@ -4452,6 +5754,7 @@ for f in app.help("css"):
 | [`editor.wrap`](#fn-editor-wrap) | 包裹选中的文本 | 编辑器操作 | 用前缀和后缀包裹当前选中的文本（例如用 <b>…</b> 加粗）。 | 是 |
 | [`files.abspath`](#fn-files-abspath) | 文件磁盘路径 | 文件读写 | 返回书内文件在临时解包目录中的磁盘绝对路径。 | — |
 | [`files.add`](#fn-files-add) | 添加新文件 | 文件读写 | 在书籍中添加一个新文件（HTML/CSS/图片等）。 | 是 |
+| [`files.copy`](#fn-files-copy) | 复制书内文件 | 文件读写 | 把书内某个文件复制为一个新文件（保留原 MIME 类型）。 | 是 |
 | [`files.delete`](#fn-files-delete) | 删除书内文件 | 文件读写 | 从书籍中删除一个或多个文件（同时更新 OPF manifest/spine 和目录）。 | 是 |
 | [`files.exists`](#fn-files-exists) | 判断文件是否存在 | 文件读写 | 判断书内文件是否存在（book.exists 的别名）。 | — |
 | [`files.mime_type`](#fn-files-mime_type) | 文件媒体类型 | 文件读写 | 返回书内文件的 MIME 类型。 | — |
@@ -4469,6 +5772,16 @@ for f in app.help("css"):
 | [`inspect.set_text`](#fn-inspect-set_text) | 设置输入框文本 | 元素审查 | 把文本直接写入输入控件（QLineEdit/QTextEdit/QPlainTextEdit/QComboBox 等）。 | — |
 | [`inspect.trigger`](#fn-inspect-trigger) | 触发动作 | 元素审查 | 触发选择器定位到的 QAction（菜单项/工具栏命令）。 | — |
 | [`inspect.type_text`](#fn-inspect-type_text) | 模拟键入文本 | 元素审查 | 向输入控件逐字模拟键盘输入文本（会触发实时搜索等信号）。 | — |
+| [`native.action`](#fn-native-action) | 获取 bookedit 的 QAction 动作 | calibre 原生 API | 按动作 sid（如 "save-book"、"check-book"）返回 QAction 对象。 | — |
+| [`native.boss`](#fn-native-boss) | 获取 bookedit 的 Boss 单例 | calibre 原生 API | 返回 bookedit 的核心控制器 Boss 对象（拥有 save_book、edit_file_requested 等方法）。 | — |
+| [`native.call`](#fn-native-call) | 按路径调用 calibre 原生函数/方法 | calibre 原生 API | 用“模块路径.函数名”或“对象路径.方法名”的形式调用 calibre 原生 API。 | — |
+| [`native.container`](#fn-native-container) | 获取当前书籍容器 Container | calibre 原生 API | 返回当前正在编辑的书籍容器 Container（直接访问文件、OPF、spine 的原生对象）。 | — |
+| [`native.describe`](#fn-native-describe) | 查看 calibre 模块/对象的成员与签名 | calibre 原生 API | 列出某个 calibre 模块或对象的公开成员（函数、类、常量），用于发现可用原生 API。 | — |
+| [`native.editors`](#fn-native-editors) | 获取已打开编辑器的映射 | calibre 原生 API | 返回 bookedit 的 editors 字典：{书内文件名: 编辑器控件}。 | — |
+| [`native.gui`](#fn-native-gui) | 获取 bookedit 主窗口 | calibre 原生 API | 返回 bookedit 主窗口（calibre.gui2.tweak_book.ui.Main）对象。 | — |
+| [`native.import_module`](#fn-native-import_module) | 导入任意 calibre / Python 模块 | calibre 原生 API | 按完整模块路径导入模块并返回模块对象（可导入 calibre 内部模块）。 | — |
+| [`native.metadata`](#fn-native-metadata) | 获取 calibre 原生 Metadata 对象 | calibre 原生 API | 返回当前书籍的 calibre Metadata 对象（mi），可直接读写其属性。 | — |
+| [`native.version`](#fn-native-version) | calibre 与 Qt 环境版本 | calibre 原生 API | 返回 calibre、Python、Qt 绑定（PyQt5/PyQt6）的版本信息。 | — |
 | [`polish.add_jacket`](#fn-polish-add_jacket) | 插入书籍简介页 | 书籍优化 | 在书首插入/替换一个「书籍简介（metadata jacket）」页面。 | 是 |
 | [`polish.add_soft_hyphens`](#fn-polish-add_soft_hyphens) | 添加软连字符 | 书籍优化 | 为正文中的长单词自动添加软连字符（U+00AD），便于阅读器断词。 | 是 |
 | [`polish.compress_images`](#fn-polish-compress_images) | 无损压缩图片 | 书籍优化 | 对书籍中的所有图片做无损压缩，减小体积。 | 是 |
@@ -4526,38 +5839,51 @@ for f in app.help("css"):
 | 关键词 | 相关函数 |
 |---|---|
 | abspath | [`files.abspath`](#fn-files-abspath) |
+| action | [`native.action`](#fn-native-action) |
 | actions | [`ui.actions`](#fn-ui-actions) |
 | add | [`files.add`](#fn-files-add), [`polish.add_soft_hyphens`](#fn-polish-add_soft_hyphens) |
 | anchor | [`preview.anchor`](#fn-preview-anchor) |
+| API | [`native.describe`](#fn-native-describe) |
 | author | [`book.set_authors`](#fn-book-set_authors) |
 | auto | [`preview.auto_reload`](#fn-preview-auto_reload) |
 | bold | [`editor.format`](#fn-editor-format) |
+| bookedit | [`native.boss`](#fn-native-boss) |
+| boss | [`native.boss`](#fn-native-boss) |
 | buttons | [`ui.buttons`](#fn-ui-buttons) |
 | bytes | [`files.read_bytes`](#fn-files-read_bytes) |
+| calibre | [`native.call`](#fn-native-call), [`native.import_module`](#fn-native-import_module), [`native.version`](#fn-native-version) |
+| call | [`native.call`](#fn-native-call) |
 | case | [`editor.change_case`](#fn-editor-change_case) |
 | chapters | [`book.chapters`](#fn-book-chapters) |
 | check | [`check.run`](#fn-check-run) |
-| checkbox | [`ui.set_checked`](#fn-ui-set_checked) |
+| checkbox | [`dialog.checklist`](#fn-dialog-checklist), [`ui.set_checked`](#fn-ui-set_checked) |
+| checklist | [`dialog.checklist`](#fn-dialog-checklist) |
 | checkpoint | [`book.checkpoint`](#fn-book-checkpoint) |
+| choose | [`dialog.choose`](#fn-dialog-choose) |
 | cjk | [`text.count_cjk`](#fn-text-count_cjk), [`text.extract_cjk`](#fn-text-extract_cjk) |
 | click | [`inspect.click`](#fn-inspect-click), [`ui.click`](#fn-ui-click) |
 | close | [`editor.close`](#fn-editor-close) |
 | comment | [`editor.smart_comment`](#fn-editor-smart_comment) |
 | commit | [`editor.commit`](#fn-editor-commit) |
 | compress | [`polish.compress_images`](#fn-polish-compress_images) |
-| copy | [`editor.copy`](#fn-editor-copy) |
+| confirm | [`dialog.confirm`](#fn-dialog-confirm) |
+| container | [`native.container`](#fn-native-container) |
+| copy | [`editor.copy`](#fn-editor-copy), [`files.copy`](#fn-files-copy) |
 | count | [`text.count`](#fn-text-count) |
 | css | [`editor.sort_css`](#fn-editor-sort_css), [`polish.remove_unused_css`](#fn-polish-remove_unused_css) |
 | current | [`editor.current`](#fn-editor-current) |
 | cursor | [`editor.cursor`](#fn-editor-cursor) |
 | cut | [`editor.cut`](#fn-editor-cut) |
 | delete | [`files.delete`](#fn-files-delete) |
-| describe | [`inspect.describe`](#fn-inspect-describe) |
+| describe | [`inspect.describe`](#fn-inspect-describe), [`native.describe`](#fn-native-describe) |
+| dialog | [`dialog.form`](#fn-dialog-form), [`dialog.reorder`](#fn-dialog-reorder), [`dialog.text_input`](#fn-dialog-text_input) |
 | dialogs | [`ui.dialogs`](#fn-ui-dialogs) |
+| editors | [`native.editors`](#fn-native-editors) |
 | embed | [`polish.embed_fonts`](#fn-polish-embed_fonts) |
 | epub3 | [`polish.upgrade_book`](#fn-polish-upgrade_book) |
 | escape | [`text.escape`](#fn-text-escape) |
 | exists | [`book.exists`](#fn-book-exists), [`files.exists`](#fn-files-exists) |
+| filedialog | [`dialog.pick_dir`](#fn-dialog-pick_dir), [`dialog.pick_file`](#fn-dialog-pick_file), [`dialog.pick_files`](#fn-dialog-pick_files), [`dialog.save_file`](#fn-dialog-save_file) |
 | files | [`book.files`](#fn-book-files) |
 | find | [`editor.find`](#fn-editor-find), [`preview.find`](#fn-preview-find), [`ui.find`](#fn-ui-find) |
 | find_all | [`text.find_all`](#fn-text-find_all), [`ui.find_all`](#fn-ui-find_all) |
@@ -4565,14 +5891,17 @@ for f in app.help("css"):
 | flat | [`toc.flat`](#fn-toc-flat) |
 | focus | [`editor.focus`](#fn-editor-focus), [`inspect.focus`](#fn-inspect-focus), [`ui.focus`](#fn-ui-focus) |
 | font | [`polish.embed_fonts`](#fn-polish-embed_fonts), [`polish.subset_fonts`](#fn-polish-subset_fonts) |
+| form | [`dialog.form`](#fn-dialog-form) |
 | format | [`editor.format`](#fn-editor-format) |
 | goto | [`editor.goto`](#fn-editor-goto) |
+| gui | [`native.gui`](#fn-native-gui) |
 | help | [`app.help`](#fn-app-help), [`polish.help`](#fn-polish-help) |
 | HTML | [`files.read`](#fn-files-read) |
 | html | [`text.escape`](#fn-text-escape), [`text.strip_tags`](#fn-text-strip_tags), [`text.unescape`](#fn-text-unescape) |
 | hyphen | [`polish.add_soft_hyphens`](#fn-polish-add_soft_hyphens), [`polish.remove_soft_hyphens`](#fn-polish-remove_soft_hyphens) |
 | ide | [`app.open_ide`](#fn-app-open_ide) |
 | image | [`polish.compress_images`](#fn-polish-compress_images) |
+| import | [`native.import_module`](#fn-native-import_module) |
 | info | [`app.info`](#fn-app-info), [`book.info`](#fn-book-info) |
 | inline | [`toc.insert_inline`](#fn-toc-insert_inline) |
 | inputs | [`ui.inputs`](#fn-ui-inputs) |
@@ -4580,36 +5909,54 @@ for f in app.help("css"):
 | inspect | [`inspect.pick`](#fn-inspect-pick) |
 | jacket | [`polish.add_jacket`](#fn-polish-add_jacket), [`polish.remove_jacket`](#fn-polish-remove_jacket) |
 | key | [`ui.send_key`](#fn-ui-send_key) |
-| lineedit | [`ui.set_text`](#fn-ui-set_text) |
+| lineedit | [`dialog.text_input`](#fn-dialog-text_input), [`ui.set_text`](#fn-ui-set_text) |
 | lines | [`text.lines`](#fn-text-lines) |
 | lint | [`check.run`](#fn-check-run) |
+| list | [`dialog.choose`](#fn-dialog-choose) |
 | log | [`app.log`](#fn-app-log) |
+| Main | [`native.gui`](#fn-native-gui) |
 | manifest | [`book.files`](#fn-book-files) |
+| media_type | [`files.add`](#fn-files-add) |
+| message | [`dialog.message`](#fn-dialog-message) |
+| messagebox | [`dialog.confirm`](#fn-dialog-confirm), [`dialog.message`](#fn-dialog-message) |
 | meta | [`book.metadata`](#fn-book-metadata) |
-| metadata | [`book.info`](#fn-book-info) |
+| metadata | [`book.info`](#fn-book-info), [`native.metadata`](#fn-native-metadata) |
+| Metadata | [`native.metadata`](#fn-native-metadata) |
+| mi | [`native.metadata`](#fn-native-metadata) |
 | mime | [`files.mime_type`](#fn-files-mime_type) |
 | modified | [`editor.modified`](#fn-editor-modified) |
 | NAV | [`toc.read`](#fn-toc-read) |
 | NCX | [`toc.read`](#fn-toc-read) |
 | normalize | [`text.normalize_space`](#fn-text-normalize_space) |
+| number_input | [`dialog.number_input`](#fn-dialog-number_input) |
 | open | [`editor.open`](#fn-editor-open) |
 | opf | [`book.opf_name`](#fn-book-opf_name) |
+| order | [`dialog.reorder`](#fn-dialog-reorder) |
 | package | [`book.opf_name`](#fn-book-opf_name) |
 | paste | [`editor.paste`](#fn-editor-paste) |
 | path | [`book.path`](#fn-book-path) |
 | pick | [`inspect.pick`](#fn-inspect-pick) |
+| pick_dir | [`dialog.pick_dir`](#fn-dialog-pick_dir) |
+| pick_file | [`dialog.pick_file`](#fn-dialog-pick_file) |
+| pick_files | [`dialog.pick_files`](#fn-dialog-pick_files) |
+| pretty | [`native.import_module`](#fn-native-import_module) |
 | preview | [`preview.auto_reload`](#fn-preview-auto_reload) |
 | process_events | [`ui.process_events`](#fn-ui-process_events) |
+| PyQt | [`native.version`](#fn-native-version) |
+| QAction | [`native.action`](#fn-native-action) |
+| qt | [`native.version`](#fn-native-version) |
 | read | [`files.read`](#fn-files-read) |
 | redo | [`book.redo`](#fn-book-redo), [`editor.redo`](#fn-editor-redo) |
 | refresh | [`preview.refresh`](#fn-preview-refresh) |
 | remove | [`polish.remove_soft_hyphens`](#fn-polish-remove_soft_hyphens) |
 | remove_unused_css | [`polish.remove_unused_css`](#fn-polish-remove_unused_css) |
 | rename | [`files.rename`](#fn-files-rename) |
+| reorder | [`book.reorder_spine`](#fn-book-reorder_spine), [`dialog.reorder`](#fn-dialog-reorder) |
 | replace | [`text.replace`](#fn-text-replace) |
 | rewind | [`book.rewind`](#fn-book-rewind) |
 | samples | [`app.samples`](#fn-app-samples) |
 | save | [`book.save`](#fn-book-save) |
+| save_file | [`dialog.save_file`](#fn-dialog-save_file) |
 | script | [`text.strip_scripts`](#fn-text-strip_scripts) |
 | select | [`editor.select`](#fn-editor-select) |
 | select_all | [`editor.select_all`](#fn-editor-select_all) |
@@ -4620,12 +5967,13 @@ for f in app.help("css"):
 | set_checked | [`inspect.set_checked`](#fn-inspect-set_checked), [`ui.set_checked`](#fn-ui-set_checked) |
 | set_text | [`inspect.set_text`](#fn-inspect-set_text), [`ui.set_text`](#fn-ui-set_text) |
 | show | [`check.show`](#fn-check-show), [`preview.show`](#fn-preview-show) |
-| sid | [`ui.actions`](#fn-ui-actions) |
+| sid | [`native.action`](#fn-native-action), [`ui.actions`](#fn-ui-actions) |
 | size | [`files.size`](#fn-files-size) |
 | sleep | [`app.sleep`](#fn-app-sleep) |
 | smarten | [`polish.smarten_punctuation`](#fn-polish-smarten_punctuation) |
 | sort | [`editor.sort_css`](#fn-editor-sort_css) |
-| spine | [`book.chapters`](#fn-book-chapters), [`book.spine`](#fn-book-spine) |
+| spinbox | [`dialog.number_input`](#fn-dialog-number_input) |
+| spine | [`book.chapters`](#fn-book-chapters), [`book.reorder_spine`](#fn-book-reorder_spine), [`book.spine`](#fn-book-spine) |
 | split | [`preview.split_mode`](#fn-preview-split_mode) |
 | status | [`ui.status`](#fn-ui-status) |
 | strip | [`text.strip_tags`](#fn-text-strip_tags) |
@@ -4634,31 +5982,35 @@ for f in app.help("css"):
 | tabs | [`editor.list`](#fn-editor-list) |
 | tag | [`editor.insert_tag`](#fn-editor-insert_tag) |
 | text | [`editor.text`](#fn-editor-text), [`toc.text`](#fn-toc-text) |
+| text_area | [`dialog.text_area`](#fn-dialog-text_area) |
+| text_input | [`dialog.text_input`](#fn-dialog-text_input) |
+| textarea | [`dialog.text_area`](#fn-dialog-text_area) |
 | title | [`book.set_title`](#fn-book-set_title) |
-| toc | [`toc.read`](#fn-toc-read) |
+| toc | [`native.import_module`](#fn-native-import_module), [`toc.read`](#fn-toc-read) |
 | trigger | [`inspect.trigger`](#fn-inspect-trigger), [`ui.trigger`](#fn-ui-trigger) |
 | type_text | [`inspect.type_text`](#fn-inspect-type_text), [`ui.type_text`](#fn-ui-type_text) |
 | undo | [`book.undo`](#fn-book-undo), [`editor.undo`](#fn-editor-undo) |
 | unescape | [`text.unescape`](#fn-text-unescape) |
 | upgrade | [`polish.upgrade_book`](#fn-polish-upgrade_book) |
-| version | [`app.version`](#fn-app-version) |
+| version | [`app.version`](#fn-app-version), [`native.version`](#fn-native-version) |
 | wait | [`book.wait_saved`](#fn-book-wait_saved) |
 | wrap | [`editor.wrap`](#fn-editor-wrap) |
 | write | [`files.write`](#fn-files-write) |
 | 中文 | [`text.count_cjk`](#fn-text-count_cjk), [`text.extract_cjk`](#fn-text-extract_cjk) |
 | 中文引号 | [`polish.smarten_punctuation`](#fn-polish-smarten_punctuation) |
+| 主窗口 | [`native.gui`](#fn-native-gui) |
 | 书名 | [`book.set_title`](#fn-book-set_title) |
 | 事件 | [`ui.process_events`](#fn-ui-process_events) |
 | 二进制 | [`files.read_bytes`](#fn-files-read_bytes) |
 | 位置 | [`editor.cursor`](#fn-editor-cursor) |
 | 作者 | [`book.info`](#fn-book-info), [`book.metadata`](#fn-book-metadata), [`book.set_authors`](#fn-book-set_authors) |
-| 保存 | [`book.save`](#fn-book-save), [`book.wait_saved`](#fn-book-wait_saved), [`files.write`](#fn-files-write) |
+| 保存 | [`book.save`](#fn-book-save), [`book.wait_saved`](#fn-book-wait_saved), [`dialog.save_file`](#fn-dialog-save_file), [`files.write`](#fn-files-write) |
 | 保存状态 | [`book.is_modified`](#fn-book-is_modified) |
 | 信息 | [`app.info`](#fn-app-info), [`book.info`](#fn-book-info) |
 | 修复 | [`check.fix`](#fn-check-fix) |
 | 修改 | [`book.is_modified`](#fn-book-is_modified), [`editor.modified`](#fn-editor-modified), [`files.write`](#fn-files-write) |
 | 修正 | [`check.fix`](#fn-check-fix) |
-| 元数据 | [`book.info`](#fn-book-info), [`book.metadata`](#fn-book-metadata) |
+| 元数据 | [`book.info`](#fn-book-info), [`book.metadata`](#fn-book-metadata), [`native.metadata`](#fn-native-metadata) |
 | 元素 | [`inspect.pick`](#fn-inspect-pick) |
 | 光标 | [`editor.cursor`](#fn-editor-cursor), [`editor.insert`](#fn-editor-insert) |
 | 全选 | [`editor.select_all`](#fn-editor-select_all) |
@@ -4667,28 +6019,37 @@ for f in app.help("css"):
 | 内容 | [`editor.text`](#fn-editor-text), [`files.read`](#fn-files-read) |
 | 内嵌 | [`toc.insert_inline`](#fn-toc-insert_inline) |
 | 写入 | [`book.save`](#fn-book-save), [`files.write`](#fn-files-write) |
+| 函数 | [`native.call`](#fn-native-call) |
 | 函数库 | [`app.help`](#fn-app-help) |
 | 分屏 | [`preview.split_mode`](#fn-preview-split_mode) |
 | 列举 | [`ui.buttons`](#fn-ui-buttons), [`ui.inputs`](#fn-ui-inputs) |
-| 列表 | [`editor.list`](#fn-editor-list), [`ui.actions`](#fn-ui-actions), [`ui.buttons`](#fn-ui-buttons), [`ui.inputs`](#fn-ui-inputs) |
+| 列表 | [`dialog.choose`](#fn-dialog-choose), [`editor.list`](#fn-editor-list), [`ui.actions`](#fn-ui-actions), [`ui.buttons`](#fn-ui-buttons), [`ui.inputs`](#fn-ui-inputs) |
 | 删除 | [`files.delete`](#fn-files-delete), [`polish.remove_jacket`](#fn-polish-remove_jacket) |
 | 刷新 | [`preview.refresh`](#fn-preview-refresh), [`ui.process_events`](#fn-ui-process_events) |
 | 剪切 | [`editor.cut`](#fn-editor-cut) |
+| 副本 | [`files.copy`](#fn-files-copy) |
 | 加粗 | [`editor.format`](#fn-editor-format) |
-| 动作 | [`inspect.trigger`](#fn-inspect-trigger), [`ui.actions`](#fn-ui-actions), [`ui.click`](#fn-ui-click), [`ui.trigger`](#fn-ui-trigger) |
-| 勾选 | [`inspect.set_checked`](#fn-inspect-set_checked), [`ui.set_checked`](#fn-ui-set_checked) |
+| 动作 | [`inspect.trigger`](#fn-inspect-trigger), [`native.action`](#fn-native-action), [`ui.actions`](#fn-ui-actions), [`ui.click`](#fn-ui-click), [`ui.trigger`](#fn-ui-trigger) |
+| 勾选 | [`dialog.checklist`](#fn-dialog-checklist), [`inspect.set_checked`](#fn-inspect-set_checked), [`ui.set_checked`](#fn-ui-set_checked) |
 | 包裹 | [`editor.wrap`](#fn-editor-wrap) |
 | 匹配 | [`text.find_all`](#fn-text-find_all) |
 | 升级 | [`polish.upgrade_book`](#fn-polish-upgrade_book) |
+| 单选 | [`dialog.choose`](#fn-dialog-choose), [`dialog.pick_file`](#fn-dialog-pick_file) |
 | 压缩 | [`polish.compress_images`](#fn-polish-compress_images), [`text.normalize_space`](#fn-text-normalize_space) |
+| 原生 | [`native.action`](#fn-native-action), [`native.boss`](#fn-native-boss), [`native.call`](#fn-native-call), [`native.container`](#fn-native-container), [`native.describe`](#fn-native-describe), [`native.editors`](#fn-native-editors), [`native.gui`](#fn-native-gui), [`native.import_module`](#fn-native-import_module), [`native.metadata`](#fn-native-metadata) |
+| 原生API | [`native.boss`](#fn-native-boss) |
 | 去标签 | [`text.strip_tags`](#fn-text-strip_tags) |
 | 去除 | [`text.strip_scripts`](#fn-text-strip_scripts) |
 | 反转义 | [`text.unescape`](#fn-text-unescape) |
+| 另存为 | [`dialog.save_file`](#fn-dialog-save_file) |
 | 同步 | [`editor.commit`](#fn-editor-commit), [`editor.modified`](#fn-editor-modified) |
 | 回退 | [`book.checkpoint`](#fn-book-checkpoint), [`book.rewind`](#fn-book-rewind) |
 | 图片 | [`files.read_bytes`](#fn-files-read_bytes), [`polish.compress_images`](#fn-polish-compress_images) |
-| 复制 | [`editor.copy`](#fn-editor-copy) |
-| 复选框 | [`inspect.set_checked`](#fn-inspect-set_checked), [`ui.set_checked`](#fn-ui-set_checked) |
+| 复制 | [`editor.copy`](#fn-editor-copy), [`files.copy`](#fn-files-copy) |
+| 复选框 | [`dialog.checklist`](#fn-dialog-checklist), [`inspect.set_checked`](#fn-inspect-set_checked), [`ui.set_checked`](#fn-ui-set_checked) |
+| 多字段 | [`dialog.form`](#fn-dialog-form) |
+| 多行 | [`dialog.text_area`](#fn-dialog-text_area) |
+| 多选 | [`dialog.checklist`](#fn-dialog-checklist), [`dialog.choose`](#fn-dialog-choose), [`dialog.pick_files`](#fn-dialog-pick_files) |
 | 大小 | [`files.size`](#fn-files-size) |
 | 大小写 | [`editor.change_case`](#fn-editor-change_case) |
 | 子集 | [`polish.subset_fonts`](#fn-polish-subset_fonts) |
@@ -4698,36 +6059,55 @@ for f in app.help("css"):
 | 存档 | [`book.checkpoint`](#fn-book-checkpoint) |
 | 定位 | [`editor.goto`](#fn-editor-goto) |
 | 审查 | [`inspect.click`](#fn-inspect-click), [`inspect.pick`](#fn-inspect-pick) |
-| 对话框 | [`ui.dialogs`](#fn-ui-dialogs) |
+| 容器 | [`native.container`](#fn-native-container) |
+| 对话框 | [`dialog.checklist`](#fn-dialog-checklist), [`dialog.choose`](#fn-dialog-choose), [`dialog.confirm`](#fn-dialog-confirm), [`dialog.form`](#fn-dialog-form), [`dialog.message`](#fn-dialog-message), [`dialog.number_input`](#fn-dialog-number_input), [`dialog.pick_dir`](#fn-dialog-pick_dir), [`dialog.pick_file`](#fn-dialog-pick_file), [`dialog.pick_files`](#fn-dialog-pick_files), [`dialog.save_file`](#fn-dialog-save_file), [`dialog.text_area`](#fn-dialog-text_area), [`dialog.text_input`](#fn-dialog-text_input), [`ui.dialogs`](#fn-ui-dialogs) |
+| 导入 | [`native.import_module`](#fn-native-import_module) |
+| 导出 | [`dialog.save_file`](#fn-dialog-save_file) |
+| 小数 | [`dialog.number_input`](#fn-dialog-number_input) |
 | 嵌入 | [`polish.embed_fonts`](#fn-polish-embed_fonts) |
-| 帮助 | [`app.help`](#fn-app-help), [`polish.help`](#fn-polish-help) |
+| 帮助 | [`app.help`](#fn-app-help), [`native.describe`](#fn-native-describe), [`polish.help`](#fn-polish-help) |
 | 延时 | [`app.sleep`](#fn-app-sleep) |
 | 当前 | [`editor.current`](#fn-editor-current) |
+| 当前书籍 | [`native.container`](#fn-native-container) |
 | 快捷键 | [`inspect.send_key`](#fn-inspect-send_key), [`ui.send_key`](#fn-ui-send_key) |
+| 成员 | [`native.describe`](#fn-native-describe) |
 | 扁平 | [`toc.flat`](#fn-toc-flat) |
 | 打印 | [`app.log`](#fn-app-log) |
 | 打开 | [`app.open_ide`](#fn-app-open_ide), [`editor.list`](#fn-editor-list), [`editor.open`](#fn-editor-open) |
+| 拖拽 | [`dialog.reorder`](#fn-dialog-reorder) |
 | 拾取 | [`inspect.pick`](#fn-inspect-pick) |
 | 按钮 | [`ui.buttons`](#fn-ui-buttons), [`ui.click`](#fn-ui-click) |
 | 按键 | [`inspect.send_key`](#fn-inspect-send_key), [`ui.send_key`](#fn-ui-send_key) |
-| 排序 | [`editor.sort_css`](#fn-editor-sort_css) |
+| 排序 | [`dialog.reorder`](#fn-dialog-reorder), [`editor.sort_css`](#fn-editor-sort_css) |
 | 排版 | [`polish.smarten_punctuation`](#fn-polish-smarten_punctuation) |
 | 控件 | [`ui.find`](#fn-ui-find) |
+| 控制器 | [`native.boss`](#fn-native-boss) |
 | 描述 | [`inspect.describe`](#fn-inspect-describe) |
 | 提交 | [`editor.commit`](#fn-editor-commit) |
 | 提取 | [`text.extract_cjk`](#fn-text-extract_cjk) |
+| 提示 | [`dialog.message`](#fn-dialog-message) |
+| 提问 | [`dialog.confirm`](#fn-dialog-confirm) |
 | 插入 | [`editor.insert`](#fn-editor-insert), [`editor.insert_tag`](#fn-editor-insert_tag) |
 | 搜索 | [`editor.find`](#fn-editor-find), [`text.find_all`](#fn-text-find_all) |
 | 撤销 | [`book.undo`](#fn-book-undo), [`editor.undo`](#fn-editor-undo) |
 | 改名 | [`files.rename`](#fn-files-rename) |
 | 教程 | [`app.samples`](#fn-app-samples) |
-| 文件 | [`book.files`](#fn-book-files), [`files.add`](#fn-files-add) |
+| 数值 | [`dialog.number_input`](#fn-dialog-number_input) |
+| 数字 | [`dialog.number_input`](#fn-dialog-number_input) |
+| 整数 | [`dialog.number_input`](#fn-dialog-number_input) |
+| 文件 | [`book.files`](#fn-book-files), [`dialog.pick_file`](#fn-dialog-pick_file), [`dialog.pick_files`](#fn-dialog-pick_files), [`files.add`](#fn-files-add), [`files.copy`](#fn-files-copy) |
 | 文件名 | [`editor.current`](#fn-editor-current) |
+| 文件夹 | [`dialog.pick_dir`](#fn-dialog-pick_dir) |
+| 文件选择 | [`dialog.pick_file`](#fn-dialog-pick_file), [`dialog.pick_files`](#fn-dialog-pick_files) |
 | 文本 | [`editor.set_text`](#fn-editor-set_text), [`editor.text`](#fn-editor-text), [`toc.text`](#fn-toc-text) |
-| 文本框 | [`ui.set_text`](#fn-ui-set_text) |
+| 文本区 | [`dialog.text_area`](#fn-dialog-text_area) |
+| 文本域 | [`dialog.text_area`](#fn-dialog-text_area) |
+| 文本框 | [`dialog.text_input`](#fn-dialog-text_input), [`ui.set_text`](#fn-ui-set_text) |
 | 斜体 | [`editor.format`](#fn-editor-format) |
 | 新建 | [`files.add`](#fn-files-add) |
+| 方法 | [`native.call`](#fn-native-call) |
 | 日志 | [`app.log`](#fn-app-log) |
+| 映射 | [`native.editors`](#fn-native-editors) |
 | 显示 | [`check.show`](#fn-check-show), [`preview.show`](#fn-preview-show) |
 | 替换 | [`editor.set_text`](#fn-editor-set_text), [`text.replace`](#fn-text-replace) |
 | 未使用 | [`polish.remove_unused_css`](#fn-polish-remove_unused_css) |
@@ -4740,24 +6120,27 @@ for f in app.help("css"):
 | 格式 | [`editor.format`](#fn-editor-format) |
 | 检查 | [`check.run`](#fn-check-run), [`check.show`](#fn-check-show) |
 | 检查点 | [`book.checkpoint`](#fn-book-checkpoint) |
+| 模块 | [`native.import_module`](#fn-native-import_module) |
 | 模拟输入 | [`inspect.type_text`](#fn-inspect-type_text), [`ui.type_text`](#fn-ui-type_text) |
 | 注释 | [`editor.smart_comment`](#fn-editor-smart_comment) |
-| 消息 | [`ui.status`](#fn-ui-status) |
+| 消息 | [`dialog.message`](#fn-dialog-message), [`ui.status`](#fn-ui-status) |
 | 添加 | [`files.add`](#fn-files-add) |
 | 清单 | [`book.files`](#fn-book-files) |
 | 清理 | [`polish.remove_unused_css`](#fn-polish-remove_unused_css) |
 | 点击 | [`inspect.click`](#fn-inspect-click), [`ui.click`](#fn-ui-click) |
 | 焦点 | [`editor.focus`](#fn-editor-focus), [`inspect.focus`](#fn-inspect-focus), [`ui.focus`](#fn-ui-focus) |
-| 版本 | [`app.info`](#fn-app-info), [`app.version`](#fn-app-version) |
+| 版本 | [`app.info`](#fn-app-info), [`app.version`](#fn-app-version), [`native.version`](#fn-native-version) |
 | 状态栏 | [`ui.status`](#fn-ui-status) |
-| 环境 | [`app.info`](#fn-app-info) |
+| 环境 | [`app.info`](#fn-app-info), [`native.version`](#fn-native-version) |
 | 生成 | [`toc.insert_inline`](#fn-toc-insert_inline) |
-| 目录 | [`book.chapters`](#fn-book-chapters), [`toc.flat`](#fn-toc-flat), [`toc.insert_inline`](#fn-toc-insert_inline), [`toc.read`](#fn-toc-read), [`toc.text`](#fn-toc-text) |
+| 目录 | [`book.chapters`](#fn-book-chapters), [`dialog.pick_dir`](#fn-dialog-pick_dir), [`toc.flat`](#fn-toc-flat), [`toc.insert_inline`](#fn-toc-insert_inline), [`toc.read`](#fn-toc-read), [`toc.text`](#fn-toc-text) |
+| 确认 | [`dialog.confirm`](#fn-dialog-confirm) |
+| 确认框 | [`dialog.confirm`](#fn-dialog-confirm) |
 | 示例 | [`app.samples`](#fn-app-samples) |
 | 移除 | [`files.delete`](#fn-files-delete) |
 | 空白 | [`text.normalize_space`](#fn-text-normalize_space) |
-| 窗口 | [`app.open_ide`](#fn-app-open_ide), [`ui.dialogs`](#fn-ui-dialogs) |
-| 章节 | [`book.chapters`](#fn-book-chapters) |
+| 窗口 | [`app.open_ide`](#fn-app-open_ide), [`native.gui`](#fn-native-gui), [`ui.dialogs`](#fn-ui-dialogs) |
+| 章节 | [`book.chapters`](#fn-book-chapters), [`book.reorder_spine`](#fn-book-reorder_spine) |
 | 等待 | [`app.sleep`](#fn-app-sleep), [`book.wait_saved`](#fn-book-wait_saved) |
 | 筛选 | [`text.lines`](#fn-text-lines) |
 | 简介 | [`polish.add_jacket`](#fn-polish-add_jacket), [`polish.remove_jacket`](#fn-polish-remove_jacket) |
@@ -4765,6 +6148,7 @@ for f in app.help("css"):
 | 粘贴 | [`editor.paste`](#fn-editor-paste) |
 | 纯文本 | [`text.strip_tags`](#fn-text-strip_tags) |
 | 统计 | [`text.count`](#fn-text-count) |
+| 编辑器 | [`native.editors`](#fn-native-editors) |
 | 聚焦 | [`editor.focus`](#fn-editor-focus) |
 | 自动 | [`check.fix`](#fn-check-fix) |
 | 自动刷新 | [`preview.auto_reload`](#fn-preview-auto_reload) |
@@ -4772,35 +6156,43 @@ for f in app.help("css"):
 | 菜单 | [`ui.actions`](#fn-ui-actions), [`ui.trigger`](#fn-ui-trigger) |
 | 行 | [`text.lines`](#fn-text-lines) |
 | 行号 | [`editor.goto`](#fn-editor-goto) |
+| 表单 | [`dialog.form`](#fn-dialog-form) |
 | 触发 | [`inspect.trigger`](#fn-inspect-trigger), [`ui.click`](#fn-ui-click) |
+| 警告 | [`dialog.message`](#fn-dialog-message) |
 | 设置 | [`editor.set_text`](#fn-editor-set_text) |
 | 设置文本 | [`inspect.set_text`](#fn-inspect-set_text) |
 | 详情 | [`inspect.describe`](#fn-inspect-describe) |
 | 说明 | [`polish.help`](#fn-polish-help) |
 | 说明页 | [`polish.add_jacket`](#fn-polish-add_jacket) |
 | 读取 | [`editor.text`](#fn-editor-text), [`files.read`](#fn-files-read), [`files.read_bytes`](#fn-files-read_bytes) |
+| 调整顺序 | [`dialog.reorder`](#fn-dialog-reorder) |
+| 调用 | [`native.call`](#fn-native-call) |
 | 路径 | [`book.path`](#fn-book-path), [`files.abspath`](#fn-files-abspath) |
 | 跳转 | [`editor.goto`](#fn-editor-goto), [`preview.anchor`](#fn-preview-anchor) |
 | 转义 | [`text.escape`](#fn-text-escape) |
 | 转换 | [`editor.change_case`](#fn-editor-change_case) |
 | 软连字符 | [`polish.add_soft_hyphens`](#fn-polish-add_soft_hyphens), [`polish.remove_soft_hyphens`](#fn-polish-remove_soft_hyphens) |
-| 输入 | [`inspect.set_text`](#fn-inspect-set_text), [`ui.set_text`](#fn-ui-set_text) |
-| 输入框 | [`ui.inputs`](#fn-ui-inputs) |
+| 输入 | [`dialog.form`](#fn-dialog-form), [`dialog.text_input`](#fn-dialog-text_input), [`inspect.set_text`](#fn-inspect-set_text), [`ui.set_text`](#fn-ui-set_text) |
+| 输入框 | [`dialog.text_input`](#fn-dialog-text_input), [`ui.inputs`](#fn-ui-inputs) |
 | 输出 | [`app.log`](#fn-app-log) |
 | 过滤 | [`text.lines`](#fn-text-lines) |
 | 选中 | [`editor.selection`](#fn-editor-selection) |
 | 选区 | [`editor.select`](#fn-editor-select), [`editor.selection`](#fn-editor-selection) |
+| 选择 | [`dialog.choose`](#fn-dialog-choose) |
 | 选择器 | [`inspect.pick`](#fn-inspect-pick), [`ui.find`](#fn-ui-find) |
+| 选择目录 | [`dialog.pick_dir`](#fn-dialog-pick_dir) |
 | 速查 | [`app.help`](#fn-app-help) |
 | 重做 | [`book.redo`](#fn-book-redo), [`editor.redo`](#fn-editor-redo) |
 | 重命名 | [`files.rename`](#fn-files-rename) |
-| 错误 | [`check.run`](#fn-check-run) |
+| 重排 | [`book.reorder_spine`](#fn-book-reorder_spine) |
+| 错误 | [`check.run`](#fn-check-run), [`dialog.message`](#fn-dialog-message) |
 | 锚点 | [`preview.anchor`](#fn-preview-anchor) |
 | 键入 | [`inspect.type_text`](#fn-inspect-type_text), [`ui.type_text`](#fn-ui-type_text) |
 | 键盘 | [`ui.send_key`](#fn-ui-send_key), [`ui.type_text`](#fn-ui-type_text) |
 | 长度 | [`text.count`](#fn-text-count) |
-| 阅读顺序 | [`book.spine`](#fn-book-spine) |
+| 阅读顺序 | [`book.reorder_spine`](#fn-book-reorder_spine), [`book.spine`](#fn-book-spine) |
 | 面板 | [`check.show`](#fn-check-show) |
+| 顺序 | [`book.reorder_spine`](#fn-book-reorder_spine) |
 | 预览 | [`preview.find`](#fn-preview-find), [`preview.refresh`](#fn-preview-refresh), [`preview.show`](#fn-preview-show), [`preview.split_mode`](#fn-preview-split_mode) |
 | 验证 | [`check.run`](#fn-check-run) |
 
@@ -4832,4 +6224,4 @@ kind:button                   按类别（button/input/check/list/menu/action/ot
 
 ---
 
-共 120 个内置函数。
+共 145 个内置函数。

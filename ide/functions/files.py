@@ -46,7 +46,18 @@ def _resolve(name):
 def files_read(name):
     c, name = _resolve(name)
     data = c.raw_data(name)
-    return runtime.safe_decode(data)
+    if isinstance(data, str):
+        return data
+    # 容器自带编码检测（可识别 UTF-16/GBK/XML 声明等），优先使用它
+    try:
+        if hasattr(c, 'decode'):
+            return c.decode(data)
+    except Exception:
+        pass
+    try:
+        return data.decode('utf-8')
+    except UnicodeDecodeError:
+        raise IdeError('书内文件 %s 不是可解码的文本文件，请改用 files.read_bytes() 读取二进制内容' % name)
 
 
 @function(
@@ -100,6 +111,7 @@ def files_write(name, text):
         boss.close_editor(name)
     with c.open(name, 'wb') as f:
         f.write(data)
+    runtime.invalidate_cache(c, name)
     runtime.sync_gui(boss)
     return '已写入 %s（%d 字节）' % (name, len(data))
 
@@ -120,16 +132,18 @@ def files_write(name, text):
     ],
     returns='实际添加（或覆盖）后的书内文件名。',
     returns_type='str',
-    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。',
-    example='files.add("OEBPS/chapter_new.xhtml", "<html><body><p>新章节</p></body></html>")',
+    raises='未找到 bookedit 主窗口时抛出 IdeError。未打开书籍或目标文件已存在（未指定 overwrite）时也抛出 IdeError。',
+    example='files.add("OEBPS/chapter_new.xhtml", "<html><body><p>新章节</p></body></html>")\n# 指定自定义 MIME 类型（例如给图片）\nfiles.add("OEBPS/images/notes.bin", b"\\x00\\x01", media_type="application/octet-stream")',
     modifies=True,
-    keywords=('添加', '新建', 'add', '文件'),
+    keywords=('添加', '新建', 'add', '文件', 'media_type'),
 )
 
 def files_add(name, content='', media_type=None, overwrite=False):
     boss = require_boss()
     c = require_container()
     name = runtime.normalize_name(name)
+    if not name:
+        raise IdeError('files.add 需要书内文件名')
     boss.commit_all_editors_to_container()
     if isinstance(content, bytes):
         data = content
@@ -140,10 +154,58 @@ def files_add(name, content='', media_type=None, overwrite=False):
             raise IdeError('书内已存在同名文件：%s（可传 overwrite=True 覆盖，或使用 files.write）' % name)
         with c.open(name, 'wb') as f:
             f.write(data)
+        runtime.invalidate_cache(c, name)
+        _update_manifest_media_type(c, name, media_type)
+        runtime.sync_gui(boss)
+        return name
+    if c.has_name_case_insensitive(name):
+        if not overwrite:
+            raise IdeError('书内已存在大小写不同的同名文件：%s' % name)
+        # 复用已有文件（保持其规范名）
+        for existing in c.name_path_map:
+            if existing.lower() == name.lower():
+                name = existing
+                break
+        with c.open(name, 'wb') as f:
+            f.write(data)
+        runtime.invalidate_cache(c, name)
+        _update_manifest_media_type(c, name, media_type)
         runtime.sync_gui(boss)
         return name
     added = boss.do_add_file(name, data, edit_file=False)
+    c = require_container()
+    if media_type and _update_manifest_media_type(c, added, media_type):
+        runtime.sync_gui(boss)
     return added
+
+
+def _update_manifest_media_type(c, name, media_type):
+    """更新容器中某个文件在 mime_map 与 OPF manifest 里的 media-type。"""
+    if not media_type:
+        return False
+    changed = False
+    if c.mime_map.get(name) != media_type:
+        c.mime_map[name] = media_type
+        changed = True
+    try:
+        for item in c.opf_xpath('//opf:manifest/opf:item[@href]'):
+            try:
+                target = c.href_to_name(item.get('href'), c.opf_name)
+            except Exception:
+                continue
+            if target == name and item.get('media-type') != media_type:
+                item.set('media-type', media_type)
+                changed = True
+    except Exception:
+        pass
+    if changed:
+        try:
+            c.dirty(c.opf_name)
+        except Exception:
+            pass
+    return changed
+
+
 
 
 @function(
@@ -168,21 +230,23 @@ def files_delete(*names):
     if not names:
         raise IdeError('files.delete 需要至少一个文件名')
     boss.commit_all_editors_to_container()
-    spine_names = {n for n, _l in c.spine_names}
-    spine_removals = [(n, n in set(runtime.resolve_name(c, x) for x in names)) for n, _l in c.spine_names]
-    other_removals = set()
+    c = require_container()
+    targets = []
     for raw in names:
         n = runtime.resolve_name(c, raw)
         if not c.has_name(n):
             raise IdeError('书内文件不存在：%s' % raw)
         if n in getattr(c, 'names_that_must_not_be_removed', ()):
             raise IdeError('文件 %s 是书籍必需文件，不能删除' % n)
-        if n not in spine_names:
-            other_removals.add(n)
+        if n not in targets:
+            targets.append(n)
+    target_set = set(targets)
+    spine_names = {n for n, _l in c.spine_names}
+    spine_removals = [(n, n in target_set) for n, _l in c.spine_names]
+    other_removals = {n for n in targets if n not in spine_names}
     # 直接调用 boss.delete_requested（它内部会加存档点并刷新界面）
     boss.delete_requested(spine_removals, other_removals)
-    deleted = [runtime.resolve_name(c, x) for x in names]
-    return deleted
+    return targets
 
 
 @function(
@@ -211,11 +275,28 @@ def files_rename(old_name, new_name):
     new_name = runtime.normalize_name(new_name)
     if not c.has_name(old_name):
         raise IdeError('书内文件不存在：%s' % old_name)
+    if not new_name:
+        raise IdeError('新文件名不能为空')
+    if old_name == new_name:
+        return new_name
+    if new_name in getattr(c, 'names_that_must_not_be_changed', ()):
+        raise IdeError('文件 %s 是书籍必需文件，不能重命名' % new_name)
+    if c.has_name(new_name) and new_name.lower() != old_name.lower():
+        raise IdeError('书内已存在目标文件：%s' % new_name)
+    if c.has_name_case_insensitive(new_name) and new_name.lower() != old_name.lower():
+        raise IdeError('书内已存在大小写不同的目标文件：%s' % new_name)
     from calibre.ebooks.oeb.polish.replace import rename_files
     # 注意：add_savepoint 会克隆并替换当前容器，必须在它之后再取容器
     boss.add_savepoint('重命名文件 %s -> %s' % (old_name, new_name))
     c = require_container()
-    rename_files(c, {old_name: new_name})
+    try:
+        rename_files(c, {old_name: new_name})
+    except Exception as e:
+        try:
+            boss.rewind_savepoint()
+        except Exception:
+            pass
+        raise IdeError('重命名失败：%s' % e)
     boss.set_modified()
     # 同步编辑器名称与界面
     eds = runtime.get_editors()
@@ -303,3 +384,36 @@ def files_abspath(name):
 def files_exists(name):
     c = require_container()
     return bool(c.has_name(runtime.resolve_name(c, name)))
+
+
+@function(
+    'files.copy', '复制书内文件',
+    '把书内某个文件复制为一个新文件（保留原 MIME 类型）。',
+    details=(
+        '读取源文件的原始字节并调用添加文件逻辑写入新文件，新文件的 MIME 类型与源文件一致'
+        '（不会按扩展名重新猜测）。如果新文件名已存在，需要传入 overwrite=True。\n'
+        '复制只复制内容本身，不会自动复制 OPF 中对该文件的引用关系（链接需自行用 editor 工具修改）。'),
+    signature='files.copy(name: str, new_name: str, overwrite: bool = False) -> str',
+    params=[
+        Param('name', 'str', '源文件的​书内文件名。'),
+        Param('new_name', 'str', '新文件的书内文件名。'),
+        Param('overwrite', 'bool', '新文件已存在时是否覆盖。', default=False, required=False),
+    ],
+    returns='新文件的书内文件名。',
+    returns_type='str',
+    raises='源文件不存在、未打开书籍或新文件已存在（未指定 overwrite）时抛出 IdeError。',
+    example='files.copy("OEBPS/text/ch1.xhtml", "OEBPS/text/ch1_copy.xhtml")\nprint(files.exists("OEBPS/text/ch1_copy.xhtml"))',
+    modifies=True,
+    keywords=('复制', 'copy', '副本', '文件'),
+)
+
+def files_copy(name, new_name, overwrite=False):
+    c, name = _resolve(name)
+    new_name = runtime.normalize_name(new_name)
+    if not new_name:
+        raise IdeError('files.copy 需要新的文件名')
+    if c.has_name(new_name) and not overwrite:
+        raise IdeError('书内已存在同名文件：%s（可传 overwrite=True 覆盖）' % new_name)
+    data = c.raw_data(name, decode=False)
+    mt = c.mime_map.get(name, '')
+    return files_add(new_name, data, media_type=mt or None, overwrite=overwrite)

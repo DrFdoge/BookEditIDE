@@ -98,6 +98,32 @@ print("保存状态:", "已保存" if not book.is_modified() else "正在保存�
 ''',
     },
     {
+        'id': 'dialog_image_order',
+        'title': '交互对话框：选择图片 -> 调整顺序 -> 添加进书籍',
+        'description': '用 dialog.pick_files 多选图片文件，用 dialog.reorder 拖拽排序，再按新顺序写入书内。',
+        'code': '''# 交互示例：多选本地图片 -> 拖拽调整顺序 -> 按顺序添加进书籍
+import os
+
+paths = dialog.pick_files(
+    "选择要添加的图片",
+    "图片 (*.png *.jpg *.jpeg *.gif *.webp);;所有文件 (*)",
+    start_dir=os.path.expanduser("~"),
+)
+if paths:
+    paths = dialog.reorder("调整图片顺序（可拖拽）", paths)
+    if paths is not None:
+        for i, path in enumerate(paths):
+            ext = os.path.splitext(path)[1].lower()
+            name = "OEBPS/images/img_%02d%s" % (i + 1, ext)
+            with open(path, "rb") as f:
+                files.add(name, f.read(), overwrite=True)
+            print("已添加:", name)
+        print("共添加 %d 张图片" % len(paths))
+else:
+    print("已取消选择")
+''',
+    },
+    {
         'id': 'check_fix',
         'title': '运行检查并自动修复',
         'description': '调用 check.run 找出问题，再用 check.fix 自动修复可修复项。',

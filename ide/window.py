@@ -277,7 +277,10 @@ class IdeWindow(QWidget):
                 ' indent: s.indentGuides ? "1" : "0"}); }'
                 ' catch (e) { return ""; } })()', _cb)
             QTimer.singleShot(2000, loop.quit)
-            loop.exec_()
+            # PyQt5 提供 exec_()，PyQt6 只保留 exec()
+            run = getattr(loop, 'exec', None) or getattr(loop, 'exec_', None)
+            if run is not None:
+                run()
             raw = box.get('val')
             if not raw:
                 return

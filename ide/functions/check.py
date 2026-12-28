@@ -97,9 +97,14 @@ def check_fix(problems=None):
     c = require_container()
     from calibre.ebooks.oeb.polish.check.main import fix_errors, run_checks
     boss.commit_all_editors_to_container()
+    c = require_container()
     errors = run_checks(c)
     if not errors:
         return {'changed': False, 'remaining': 0}
+    if problems is not None:
+        errors = _problems_to_errors(problems, errors)
+        if not errors:
+            return {'changed': False, 'remaining': 0}
     boss.add_savepoint('脚本自动修复检查发现的问题')
     # add_savepoint 会克隆并替换当前容器，必须重新取容器
     c = require_container()
@@ -114,6 +119,33 @@ def check_fix(problems=None):
             pass
     remaining = len(run_checks(require_container())) if changed else len(errors)
     return {'changed': changed, 'remaining': remaining}
+
+
+
+def _problems_to_errors(problems, errors):
+    """把 check.run() 返回的 dict 列表还原成需要修复的 error 对象。"""
+    if not problems:
+        return list(errors)
+    wanted = set()
+    for p in problems:
+        if isinstance(p, dict):
+            key = (p.get('type', ''), p.get('file', ''), p.get('message', ''),
+                   p.get('line'), p.get('col'))
+            wanted.add(key)
+    if not wanted:
+        return list(errors)
+    selected = []
+    for e in errors:
+        key = (type(e).__name__, str(getattr(e, 'name', '') or ''),
+               str(getattr(e, 'msg', '') or ''), getattr(e, 'line', None),
+               getattr(e, 'col', None))
+        if key in wanted:
+            selected.append(e)
+    # 如果用户传入的是之前 check.run() 的结果但本次检查已找不到对应项，则不清空全部
+    return selected if selected else list(errors)
+
+
+
 
 
 @function(

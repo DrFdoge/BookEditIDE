@@ -26,6 +26,16 @@ def _run_polish(actions, title, customization=None):
     boss = require_boss()
     require_container()
     from calibre.ebooks.oeb.polish.main import tweak_polish
+    try:
+        from calibre.ebooks.oeb.polish.main import CUSTOMIZATION as _DEFAULT_CUSTOMIZATION
+    except Exception:
+        _DEFAULT_CUSTOMIZATION = {}
+    # calibre 8+ 的 polish_one 会直接按固定键名索引 customization（缺少键会 KeyError），
+    # 因此这里以 calibre 自身的 CUSTOMIZATION 为底，再合并调用方传入的覆盖项。
+    merged = dict(_DEFAULT_CUSTOMIZATION or {})
+    if customization:
+        merged.update(customization)
+    customization = merged
     # calibre 9 把 BusyCursor 从 tweak_book.widgets 移到了 gui2.widgets
     try:
         from calibre.gui2.tweak_book.widgets import BusyCursor

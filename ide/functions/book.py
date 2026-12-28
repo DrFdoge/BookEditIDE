@@ -11,6 +11,8 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 
 import os
 
+import time as _time
+
 from .. import runtime
 from ..registry import Param, function, register_group
 from ..runtime import IdeError, require_boss, require_container
@@ -210,6 +212,14 @@ def book_spine():
     keywords=('文件', '清单', 'manifest', 'files'),
 )
 
+def book_files():
+    c = require_container()
+    ans = []
+    for name, mt in sorted(c.mime_map.items()):
+        ans.append({'name': name, 'media_type': mt, 'kind': _file_kind(mt, name)})
+    return ans
+
+
 def _file_kind(mt, name):
     mt = (mt or '').lower()
     if mt in ('application/xhtml+xml', 'text/html', 'application/x-dtbook+xml'):
@@ -226,12 +236,7 @@ def _file_kind(mt, name):
     return 'other'
 
 
-def book_files():
-    c = require_container()
-    ans = []
-    for name, mt in sorted(c.mime_map.items()):
-        ans.append({'name': name, 'media_type': mt, 'kind': _file_kind(mt, name)})
-    return ans
+
 
 
 @function(
@@ -294,7 +299,9 @@ def book_save():
 @function(
     'book.wait_saved', '等待保存完成',
     '等待后台保存任务全部完成。',
-    details='book.save() 是异步的；如果你在脚本中紧接着要读取磁盘上的书籍文件，请先调用本函数。',
+    details=(
+        'book.save() 是异步的；如果你在脚本中紧接着要读取磁盘上的书籍文件，请先调用本函数。'
+        '等待期间会持续处理界面事件（与 app.sleep 类似），不会让界面完全卡死。'),
     signature='book.wait_saved(timeout: float = 30) -> bool',
     params=[Param('timeout', 'float', '最长等待秒数，默认 30。', default=30, required=False)],
     returns='保存完成返回 True，超时返回 False。',
@@ -306,16 +313,46 @@ def book_save():
 
 def book_wait_saved(timeout=30):
     boss = require_boss()
-    try:
-        return bool(boss.save_manager.wait(timeout=float(timeout)))
-    except Exception:
+    sm = getattr(boss, 'save_manager', None)
+    if sm is None:
         return False
+    try:
+        timeout = max(0.0, float(timeout))
+    except Exception:
+        timeout = 30.0
+    try:
+        from ..qt_compat import QApplication
+        app = QApplication.instance()
+    except Exception:
+        app = None
+    deadline = _time.time() + timeout
+    while True:
+        try:
+            has_tasks = sm.has_tasks
+            if callable(has_tasks):
+                has_tasks = has_tasks()
+        except Exception:
+            return False
+        if not has_tasks:
+            return True
+        if _time.time() >= deadline:
+            return False
+        if app is not None:
+            try:
+                app.processEvents()
+            except Exception:
+                pass
+        _time.sleep(0.02)
 
 
 @function(
     'book.is_modified', '书籍是否已修改',
     '判断当前书籍是否有尚未保存的修改。',
-    details='检查 bookedit 是否有尚未保存到磁盘的修改（等价于主窗口的「已修改」标记）。保存书籍后返回 False；优先读取界面 is_modified()，失败时回退到保存管理器的计数。',
+    details=(
+        '检查 bookedit 是否有尚未保存到磁盘的修改（等价于主窗口的「已修改」标记）。'
+        'bookedit 本身通过工具栏「保存」动作是否可用（action_save.isEnabled()）来追踪'
+        '书籍是否有未保存修改；本函数优先读取该状态，再检查编辑器是否有未提交内容、'
+        '容器是否有 dirty 的已解析对象作为补充。保存书籍后返回 False。'),
     signature='book.is_modified() -> bool',
     returns='有未保存修改返回 True。',
     returns_type='bool',
@@ -325,14 +362,36 @@ def book_wait_saved(timeout=30):
 )
 
 def book_is_modified():
-    gui = require_boss().gui
+    boss = require_boss()
+    gui = getattr(boss, 'gui', None)
     try:
-        return bool(gui.is_modified())
+        ac = getattr(gui, 'action_save', None)
+        if ac is not None and hasattr(ac, 'isEnabled'):
+            return bool(ac.isEnabled())
     except Exception:
-        try:
-            return bool(getattr(require_boss().save_manager, 'count', 0) > getattr(require_boss().save_manager, 'last_saved', 0))
-        except Exception:
-            return False
+        pass
+    try:
+        for ed in runtime.get_editors().values():
+            if getattr(ed, 'is_modified', False):
+                return True
+            if not bool(getattr(ed, 'is_synced_to_container', True)):
+                return True
+    except Exception:
+        pass
+    try:
+        c = runtime.get_container(required=False)
+        dirtied = getattr(c, 'dirtied', None) if c is not None else None
+        if callable(dirtied):
+            dirtied = dirtied()
+        if isinstance(dirtied, (set, list, tuple, dict)) and dirtied:
+            return True
+    except Exception:
+        pass
+    try:
+        sm = boss.save_manager
+        return bool(getattr(sm, 'count', 0) > max(0, getattr(sm, 'last_saved', -1)))
+    except Exception:
+        return False
 
 
 @function(
@@ -408,7 +467,13 @@ def book_checkpoint(msg='脚本存档点'):
 
 def book_rewind():
     require_container()
-    require_boss().rewind_savepoint()
+    boss = require_boss()
+    boss.rewind_savepoint()
+    # rewind_savepoint 只切换内部容器，不会刷新编辑器/文件列表；这里补一次界面同步
+    try:
+        runtime.sync_gui(boss, mark_modified=False)
+    except Exception:
+        pass
 
 
 @function(
@@ -426,3 +491,54 @@ def book_rewind():
 def book_path():
     c = require_container()
     return os.path.abspath(c.path_to_ebook) if c.path_to_ebook else ''
+
+
+@function(
+    'book.reorder_spine', '调整阅读顺序（重排 spine）',
+    '把指定的书内文件按给定顺序移到 spine 前面，其余文件保持原有相对顺序。',
+    details=(
+        '传入一个文件名列表（可只列部分文件），按列表顺序重排 spine；未列出的文件'
+        '按原顺序排在其后，linear（线性阅读）标记保持不变。相当于「调整书籍阅读顺序」'
+        '功能，会先提交所有编辑器修改并创建存档点。\n'
+        '如果传入的列表已经与当前 spine 顺序一致，则不做任何修改。'),
+    signature='book.reorder_spine(names: list[str]) -> list[str]',
+    params=[Param('names', 'list[str]', '希望排在前面（或按此顺序排列）的书内文件名列表。')],
+    returns='重排后的 spine 文件名列表（阅读顺序）。',
+    returns_type='list[str]',
+    raises='未打开书籍、文件名不在 spine 中或文件不存在时抛出 IdeError。',
+    example='# 把封面页和版权页排到最前面\norder = book.reorder_spine(["OEBPS/text/cover.xhtml", "OEBPS/text/copyright.xhtml"])\nprint(order[:3])',
+    modifies=True,
+    keywords=('spine', '顺序', '阅读顺序', 'reorder', '重排', '章节'),
+)
+
+def book_reorder_spine(names):
+    boss = require_boss()
+    c = require_container()
+    if names is None:
+        raise IdeError('book.reorder_spine 需要传入文件名列表')
+    if isinstance(names, str):
+        names = [names]
+    current = list(c.spine_names)
+    current_names = [n for n, _linear in current]
+    linear_map = {n: linear for n, linear in current}
+    if not current_names:
+        raise IdeError('当前书籍的 spine 为空，无法重排')
+    wanted = []
+    seen = set()
+    for raw in names:
+        n = runtime.resolve_name(c, raw)
+        if n not in linear_map:
+            raise IdeError('文件不在阅读顺序（spine）中：%s' % raw)
+        if n in seen:
+            continue
+        wanted.append(n)
+        seen.add(n)
+    new_order = wanted + [n for n in current_names if n not in seen]
+    if new_order == current_names:
+        return list(new_order)
+    items = [(n, linear_map[n]) for n in new_order]
+    boss.commit_all_editors_to_container()
+    # reorder_spine 内部会创建存档点、更新 spine、重建文件列表并同步 OPF 编辑器，
+    # 不需要再调用 runtime.sync_gui()（那会重复刷新且可能覆盖编辑器内容）。
+    boss.reorder_spine(items)
+    return list(new_order)

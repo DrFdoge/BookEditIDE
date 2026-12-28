@@ -23,7 +23,7 @@ bookedit 本体的函数与界面控件。
   bookedit 的按钮/输入框/菜单动作会高亮显示，单击选中（吞掉这次点击不触发原动作，
   Esc 或右键取消）。拾取后可对控件执行 `click / trigger / set_text / type_text /
   send_key / set_checked / focus`，并可一键把对应代码插入编辑器
-- **函数库**：11 个命名空间共 120 个内置函数，按分组展示、可搜索、双击插入
+- **函数库**：13 个命名空间共 145 个内置函数，按分组展示、可搜索、双击插入
 - **我的函数（用户私有函数库）**：把脚本保存为私有函数（`~/.config/calibre/plugins/
   bookedit_ide/user_functions/名称.py` + `.json`），之后在任何脚本里可直接调用；
   支持新建、编辑、删除
@@ -88,6 +88,8 @@ for ch in book.chapters():
 | `polish` | 书籍优化 | 清理未使用 CSS、智能标点、字体嵌入/子集化、软连字符、升级 EPUB3、压缩图片、简介页 |
 | `text` | 文本与 HTML 工具 | 字数统计（中文字符）、HTML 转义/反转义、去标签、替换、查找、按行过滤 |
 | `app` | 全局辅助 | 环境信息、延时等待（处理界面事件）、日志、示例脚本、函数速查 |
+| `native` | calibre 原生 API | 直接取 Boss / 主窗口 / Container / 编辑器 / QAction，动态导入 calibre 模块并调用原生函数 |
+| `dialog` | 交互对话框 | 文本/多行文本/数字输入、列表选择、勾选列表、拖拽排序列表、文件/目录选择器、表单、确认与消息提示 |
 
 完整函数清单与中文文档见 [docs/FUNCTIONS.md](docs/FUNCTIONS.md)，或在 IDE 左侧函数库中查看。
 该文档由注册表自动生成，包含全部分组索引、每个函数的详细说明/参数表/返回值/异常/关键词/示例、
@@ -152,7 +154,7 @@ BookEditIDE/
 │   ├── samples.py                  内置示例脚本
 │   ├── bridge.py                   QWebChannel 桥接（JS ↔ Python 槽/信号）
 │   ├── window.py                   IDE 窗口（QWebEngineView + 前端资源解压）
-│   └── functions/                  11 个命名空间的函数实现（每个函数带完整中文文档）
+│   └── functions/                  13 个命名空间的函数实现（每个函数带完整中文文档，含 native / dialog）
 ├── ui/
 │   ├── index.html  style.css  ide.js    Web IDE 前端
 │   ├── qwebchannel.js              Qt WebChannel JS 库
@@ -162,7 +164,8 @@ BookEditIDE/
 │   └── gen_functions_md.py         由函数注册表生成 docs/FUNCTIONS.md
 └── tests/
     ├── e2e_bookedit.py             函数库 + Bridge 端到端测试（49 项）
-    └── e2e_ide_ui.py               IDE 窗口前后端联调测试（43 项）
+    ├── e2e_ide_ui.py               IDE 窗口前后端联调测试（43 项）
+    └── unit_dialog.py              dialog 对话框函数自动化测试（不需要 bookedit 窗口）
 ```
 
 ## 技术说明
@@ -194,6 +197,9 @@ export QTWEBENGINE_CHROMIUM_FLAGS="--no-sandbox --disable-gpu"
 
 calibre-debug -e tests/e2e_bookedit.py -- /tmp/testbook.epub   # 49 项
 calibre-debug -e tests/e2e_ide_ui.py  -- /tmp/testbook.epub   # 43 项
+
+# dialog 对话框函数（QT_QPA_PLATFORM=offscreen 即可，无需显示器）
+QT_QPA_PLATFORM=offscreen calibre-debug -e tests/unit_dialog.py
 ```
 
 测试会在 bookedit 中真实打开 EPUB，调用各命名空间函数，并驱动 IDE 窗口完成：

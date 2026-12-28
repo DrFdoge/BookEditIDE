@@ -16,6 +16,8 @@
     polish.py   书籍优化（清理 CSS、智能标点、字体、升级 EPUB3 等）
     text.py     纯文本与 HTML 处理工具（不依赖书籍状态）
     app.py      全局辅助（信息、日志、等待、脚本环境）
+    native.py   calibre 原生 API（Boss / 主窗口 / Container / 动态导入与调用）
+    dialog.py   Qt 交互对话框（文本/数字输入、列表、勾选、排序、文件选择、表单）
 
 模块导入时会通过 ``@function`` 装饰器把函数登记到 :mod:`ide.registry`。
 """
