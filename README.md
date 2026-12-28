@@ -1,8 +1,9 @@
 # BookEdit IDE
 
-calibre「编辑书籍」(bookedit) 的**脚本运行插件**：主界面是一个类 IDE 的网页编辑器
-（CodeMirror），运行在 bookedit 自带的 QtWebEngine 浏览器里，通过 QWebChannel 直接调用
+calibre 自带图书编辑器 的**脚本运行插件**：运行在 bookedit 自带的 QtWebEngine 浏览器里，通过 QWebChannel 直接调用
 bookedit 本体的函数与界面控件。
+
+![用户界面](./docs/images/main.png "用户界面")
 
 ## 功能一览
 
@@ -27,7 +28,8 @@ bookedit 本体的函数与界面控件。
   bookedit_ide/user_functions/名称.py` + `.json`），之后在任何脚本里可直接调用；
   支持新建、编辑、删除
 
-![用户界面](./docs/images/main.png "用户界面")
+## 兼容性
+测试中旧版Calibre 4.9.1与最新Calibre 9.5可运行
 
 ## 安装
 
