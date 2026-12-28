@@ -53,8 +53,9 @@ html, body {
   background: linear-gradient(#2a2e38, #23262e);
   border-bottom: 1px solid var(--line);
   flex: none;
-  overflow-x: auto;
-  overflow-y: hidden;
+  /*overflow-x: auto;*/
+  /*overflow-y: hidden;*/
+  overflow: visible;
 }
 #toolbar > * { flex: none; }
 .brand { display: flex; align-items: baseline; gap: 8px; }
