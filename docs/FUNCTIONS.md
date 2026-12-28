@@ -148,7 +148,7 @@ book.set_title(title: str) -> str
 
 **异常**：未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`书名`、`标题`、`title`
 
@@ -185,7 +185,7 @@ book.set_authors(authors: str | list[str]) -> list[str]
 
 **异常**：未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`作者`、`author`
 
@@ -383,7 +383,7 @@ book.save() -> str
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`保存`、`save`、`写入`
 
@@ -485,7 +485,7 @@ book.undo() -> None
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`撤销`、`undo`
 
@@ -519,7 +519,7 @@ book.redo() -> None
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`重做`、`redo`
 
@@ -555,7 +555,7 @@ book.checkpoint(msg: str = "脚本存档点") -> str
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`存档`、`检查点`、`checkpoint`、`回退`
 
@@ -589,7 +589,7 @@ book.rewind() -> None
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`回退`、`rewind`
 
@@ -749,7 +749,7 @@ files.write(name: str, text: str) -> str
 
 **异常**：写入空内容或文件不是文本类型时可能抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`写入`、`write`、`修改`、`保存`
 
@@ -790,7 +790,7 @@ files.add(name: str, content: str | bytes = "", media_type: str = None, overwrit
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`添加`、`新建`、`add`、`文件`
 
@@ -826,7 +826,7 @@ files.delete(*names: str) -> list[str]
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`删除`、`delete`、`移除`
 
@@ -863,7 +863,7 @@ files.rename(old_name: str, new_name: str) -> str
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`重命名`、`rename`、`改名`
 
@@ -1238,7 +1238,7 @@ editor.set_text(text: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`替换`、`设置`、`set`、`文本`
 
@@ -1275,7 +1275,7 @@ editor.insert(text: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`插入`、`insert`、`光标`
 
@@ -1489,7 +1489,7 @@ editor.wrap(prefix: str, suffix: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`包裹`、`wrap`、`标签`
 
@@ -1723,7 +1723,7 @@ editor.format(kind: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`格式`、`加粗`、`斜体`、`format`、`bold`
 
@@ -1760,7 +1760,7 @@ editor.insert_tag(tag: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`标签`、`tag`、`插入`
 
@@ -1865,7 +1865,7 @@ editor.change_case(action: str, name: str = None) -> str
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`大小写`、`case`、`转换`
 
@@ -1935,7 +1935,7 @@ editor.commit(name: str = None) -> str
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`提交`、`commit`、`同步`
 
@@ -3220,7 +3220,7 @@ toc.insert_inline() -> str
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`目录`、`内嵌`、`inline`、`生成`
 
@@ -3304,7 +3304,7 @@ check.fix(problems: list[dict] = None) -> dict
 
 **异常**：未找到 bookedit 主窗口时抛出 IdeError。未打开书籍时抛出 IdeError。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`修复`、`fix`、`自动`、`修正`
 
@@ -3401,7 +3401,7 @@ polish.remove_unused_css(remove_unused_classes: bool = False, merge_identical_se
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`css`、`清理`、`未使用`、`remove_unused_css`
 
@@ -3436,7 +3436,7 @@ polish.smarten_punctuation() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`标点`、`中文引号`、`smarten`、`排版`
 
@@ -3470,7 +3470,7 @@ polish.embed_fonts() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`字体`、`嵌入`、`font`、`embed`
 
@@ -3504,7 +3504,7 @@ polish.subset_fonts() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`字体`、`子集`、`subset`、`font`
 
@@ -3538,7 +3538,7 @@ polish.remove_soft_hyphens() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`软连字符`、`hyphen`、`remove`
 
@@ -3572,7 +3572,7 @@ polish.add_soft_hyphens() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`软连字符`、`hyphen`、`add`
 
@@ -3606,7 +3606,7 @@ polish.upgrade_book() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`升级`、`epub3`、`upgrade`
 
@@ -3640,7 +3640,7 @@ polish.compress_images() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`图片`、`压缩`、`compress`、`image`
 
@@ -3674,7 +3674,7 @@ polish.add_jacket() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`简介`、`jacket`、`说明页`
 
@@ -3708,7 +3708,7 @@ polish.remove_jacket() -> dict
 
 **异常**：未找到 bookedit 主窗口、未打开书籍或优化过程出错时抛出异常（IdeError 或 calibre 抛出的错误）。
 
-**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+**⚠ 修改书籍**：此函数会修改书籍内容。
 
 **关键词**：`简介`、`jacket`、`删除`
 
