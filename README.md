@@ -38,7 +38,14 @@ calibre-customize -b BookEditIDE
 # 方式二：先打 zip 再安装
 cd BookEditIDE && zip -r ../BookEditIDE.zip . -x "__pycache__/*" "*.pyc"
 calibre-customize -a ../BookEditIDE.zip
+
+#方法三：Release界面下载最新的压缩包，用calibre图形化界面安装
 ```
+![安装](./docs/images/install_1.png "安装")
+
+![安装](./docs/images/install_2.png "安装")
+
+
 
 安装后在「编辑书籍」窗口的**插件工具栏/插件菜单**中出现 `BookEdit IDE` 按钮，
 快捷键 `Ctrl+Alt+I`。
