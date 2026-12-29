@@ -54,6 +54,9 @@ bookedit 本体的函数与界面控件。
   python3 scripts/i18n_convert.py --dry-run   # 只统计，不写文件
   python3 scripts/i18n_convert.py             # 转换并写入
   ```
+## AI适配
+用于ai阅读的函数文档[docs/FUNCTIONS_QUICK.md](docs/FUNCTIONS_QUICK.md)
+
 
 ## 兼容性
 测试中旧版Calibre 4.9.1与最新Calibre 9.5可运行

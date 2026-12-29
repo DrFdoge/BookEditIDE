@@ -21,6 +21,9 @@ English version [README-en.md](./README-en.md)
 
 Testing the older versions of Calibre 4.9.1 and the latest Calibre 9.5 works
 
+## AI Adaptation
+Function documentation for AI reading [docs/FUNCTIONS_QUICK-en.md](docs/FUNCTIONS_QUICK-en.md)
+
 ## Installation
 
 ```bash
