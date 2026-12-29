@@ -108,24 +108,32 @@ GROUPS_BY_ID = GROUPS
 # 分组展示顺序。未列出的分组排在最后。
 GROUP_ORDER = [
     'book', 'files', 'editor', 'ui', 'inspect', 'preview', 'toc',
-    'check', 'polish', 'text', 'app', 'native', 'dialog',
+    'check', 'polish', 'text', 'html', 'app', 'native', 'dialog',
 ]
 
 
-def register_group(group_id, title, description=''):
-    """登记（或更新）一个函数分组的显示名称和说明。"""
+def register_group(group_id, title, description='', details=''):
+    """
+    登记（或更新）一个函数分组的显示名称和说明。
+
+    :param details: 可选的分组级详细说明（例如树对象结构说明）。
+                    它会原样写入 docs/FUNCTIONS.md 对应分组的章节。
+    """
     g = GROUPS.get(group_id)
     if g is None:
         g = GROUPS[group_id] = {
             'id': group_id,
             'title': title,
             'description': description,
+            'details': details or '',
             'functions': [],
         }
     else:
         g['title'] = title
         if description:
             g['description'] = description
+        if details:
+            g['details'] = details
     return g
 
 

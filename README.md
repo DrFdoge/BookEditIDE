@@ -23,7 +23,7 @@ bookedit 本体的函数与界面控件。
   bookedit 的按钮/输入框/菜单动作会高亮显示，单击选中（吞掉这次点击不触发原动作，
   Esc 或右键取消）。拾取后可对控件执行 `click / trigger / set_text / type_text /
   send_key / set_checked / focus`，并可一键把对应代码插入编辑器
-- **函数库**：13 个命名空间共 145 个内置函数，按分组展示、可搜索、双击插入
+- **函数库**：13 个命名空间共 160 个内置函数，按分组展示、可搜索、双击插入
 - **我的函数（用户私有函数库）**：把脚本保存为私有函数（`~/.config/calibre/plugins/
   bookedit_ide/user_functions/名称.py` + `.json`），之后在任何脚本里可直接调用；
   支持新建、编辑、删除
@@ -83,7 +83,7 @@ for ch in book.chapters():
 | `ui` | 界面控件 | 按选择器查找控件、点击、设置文本、模拟键入、发送按键、勾选、列出按钮/输入框/动作 |
 | `inspect` | 元素审查 | 拾取控件 `pick()`、对拾取到的控件执行 click/trigger/set_text/type_text/send_key/set_checked/focus |
 | `preview` | 预览面板 | 刷新预览、显示指定文件、跳转锚点、查找、自动刷新开关、分屏 |
-| `toc` | 目录 | 读取目录树、扁平化目录、目录文本、插入内嵌目录页 |
+| `toc` | 目录 | 读取与编辑目录：读取/搜索目录项、添加、删除、上下移动、调整层级、修改标题与指向、批量 load/save、插入内嵌目录页 |
 | `check` | 书籍检查 | 运行检查 `run()`、自动修复 `fix()`、打开检查面板 |
 | `polish` | 书籍优化 | 清理未使用 CSS、智能标点、字体嵌入/子集化、软连字符、升级 EPUB3、压缩图片、简介页 |
 | `text` | 文本与 HTML 工具 | 字数统计（中文字符）、HTML 转义/反转义、去标签、替换、查找、按行过滤 |
@@ -165,7 +165,8 @@ BookEditIDE/
 └── tests/
     ├── e2e_bookedit.py             函数库 + Bridge 端到端测试（49 项）
     ├── e2e_ide_ui.py               IDE 窗口前后端联调测试（43 项）
-    └── unit_dialog.py              dialog 对话框函数自动化测试（不需要 bookedit 窗口）
+    ├── unit_dialog.py              dialog 对话框函数自动化测试（不需要 bookedit 窗口）
+    └── unit_toc.py                 toc 目录编辑函数单元测试（不需要 bookedit 窗口）
 ```
 
 ## 技术说明
@@ -200,6 +201,9 @@ calibre-debug -e tests/e2e_ide_ui.py  -- /tmp/testbook.epub   # 43 项
 
 # dialog 对话框函数（QT_QPA_PLATFORM=offscreen 即可，无需显示器）
 QT_QPA_PLATFORM=offscreen calibre-debug -e tests/unit_dialog.py
+
+# toc 目录编辑函数（用临时 EPUB 容器，无需显示器/主窗口）
+calibre-debug -e tests/unit_toc.py
 ```
 
 测试会在 bookedit 中真实打开 EPUB，调用各命名空间函数，并驱动 IDE 窗口完成：

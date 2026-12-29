@@ -196,6 +196,13 @@ def render_doc(groups, docs_by_name):
         if g.get('description'):
             lines.append(g['description'])
             lines.append('')
+        if g.get('details'):
+            lines.append('**本组详细说明**：')
+            lines.append('')
+            lines.append('```text')
+            lines.append(str(g['details']).rstrip('\n'))
+            lines.append('```')
+            lines.append('')
         lines.append('**本组函数索引**：')
         lines.append('')
         lines.append('| 函数 | 说明 | 修改书籍 |')
@@ -267,7 +274,7 @@ def render_doc(groups, docs_by_name):
     lines.append('## 通用约定与错误提示')
     lines.append('')
     lines.append('- **命名空间注入**：脚本运行时自动注入 `book`、`files`、`editor`、`ui`、`inspect`、'
-                 '`preview`、`toc`、`check`、`polish`、`text`、`app` 以及「我的函数」，无需手动导入。')
+                 '`preview`、`toc`、`check`、`polish`、`text`、`html`、`app` 以及「我的函数」，无需手动导入。')
     lines.append('- **导入模块的补全**：在脚本中执行 `import os`、`from pathlib import Path`、'
                  '`import calibre.ebooks as eb` 等导入后，输入 `os.`、`Path.`、`eb.` 时补全列表'
                  '会通过 `catalog.get_module_members()` 列出模块内的函数、类、子模块与常量，'
@@ -298,6 +305,7 @@ def generate():
             'id': g['id'],
             'title': g.get('title', g['id']),
             'description': g.get('description', ''),
+            'details': g.get('details', ''),
             'functions': [spec.to_catalog_dict() for spec in g['functions']],
         }
         groups.append(gd)

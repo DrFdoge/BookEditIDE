@@ -24,7 +24,7 @@ _load_lock = threading.Lock()
 # 函数实现模块清单。新增函数库时在这里登记模块名即可。
 _MODULES = (
     'book', 'files', 'editor', 'ui', 'inspect', 'preview', 'toc',
-    'check', 'polish', 'text', 'app', 'native', 'dialog',
+    'check', 'polish', 'text', 'html', 'app', 'native', 'dialog',
 )
 
 
@@ -64,6 +64,7 @@ def get_catalog():
             'id': g['id'],
             'title': g['title'],
             'description': g.get('description', ''),
+            'details': g.get('details', ''),
             'functions': [spec.to_catalog_dict() for spec in g['functions']],
         })
     return {
