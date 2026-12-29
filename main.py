@@ -1,5 +1,4 @@
-#!/usr/bin/python3
-# vim:fileencoding=utf-8
+
 """
 bookedit 工具入口。
 

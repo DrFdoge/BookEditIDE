@@ -206,10 +206,10 @@ def editor_insert(text, name=None):
 
 
 @function(
-    'editor.goto', '跳转到指定行',
+    'editor.goto_line_col', '跳转到指定行',
     '把光标移动到指定行（可指定列），并滚动到可见位置。',
     details='行号从 1 开始。传入 ``col`` 时列号从 0 开始。',
-    signature='editor.goto(line: int, col: int = None, name: str = None) -> str',
+    signature='editor.goto_line_col(line: int, col: int = None, name: str = None) -> str',
     params=[
         Param('line', 'int', '目标行号（从 1 开始）。'),
         Param('col', 'int', '可选的目标列号（从 0 开始）。', default=None, required=False),
@@ -218,11 +218,11 @@ def editor_insert(text, name=None):
     returns='提示信息。',
     returns_type='str',
     raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
-    example='editor.goto(10)\neditor.goto(10, 4)',
+    example='editor.goto_line_col(10)\neditor.goto_line_col(10, 4)',
     keywords=('跳转', '行号', 'goto', '定位'),
 )
 
-def editor_goto(line, col=None, name=None):
+def editor_goto_line_col(line, col=None, name=None):
     ed = _ed(name)
     ed.go_to_line(int(line), col=col)
     ed.set_focus()
@@ -230,22 +230,71 @@ def editor_goto(line, col=None, name=None):
 
 
 @function(
-    'editor.cursor', '获取光标位置',
+    'editor.goto_offset', '跳转到指定行',
+    '把光标移动到指定偏移，并滚动到可见位置。',
+    details='偏移从 0 开始。',
+    signature='editor.goto_offset(offset: int, name: str = None) -> str',
+    params=[
+        Param('offset', 'int', '偏移 0 开始）。'),
+        Param('name', 'str', '可选的文件名，省略则操作当前编辑器。', default=None, required=False),
+    ],
+    returns='提示信息。',
+    returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
+    example='editor.goto_offset(10)\neditor.goto_offset(10, 4)',
+    keywords=('跳转', '偏移', 'goto', '定位'),
+)
+
+def editor_goto_offset(offset, name=None):
+    ed = _ed(name)
+    c=ed.editor.textCursor()
+    c.setPosition(int(offset))
+    ed.editor.setTextCursor(c)
+    ed.set_focus()
+    return '光标已移动到偏移 %d' % int(offset)
+
+
+@function(
+    'editor.cursor_line_col', '获取光标行列位置',
     '返回当前光标所在的行号与列号。',
-    details='读取编辑器 QTextCursor 的 blockNumber（转为从 1 开始的行号）与 positionInBlock（从 0 开始的列号）。',
-    signature='editor.cursor(name: str = None) -> dict',
-    params=[Param('name', 'str', '可选的文件名，省略则操作当前编辑器。', default=None, required=False)],
+    details='读取编辑器 QTextCursor 的 blockNumber（转为从 1 开始的行号）。\n可通过use_columnNumber选择使用columnNumber（相对编辑器的行数） positionInBlock（默认。相对这一段句子开头的字符偏移）。',
+    signature='editor.cursor_line_col(name: str = None, use_columnNumber: bool = False) -> dict',
+    params=[Param('name', 'str', '可选的文件名，省略则操作当前编辑器。', default=None, required=False),Param('use_columnNumber', 'bool', '可选的切换控制，省略则使用positionInBlock。', default=None, required=False)],
     returns='字典 {"line": 行号(从1开始), "col": 列号(从0开始)}。',
     returns_type='dict',
     raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
-    example='pos = editor.cursor()\nprint("光标在", pos["line"], "行", pos["col"], "列")',
-    keywords=('光标', 'cursor', '位置'),
+    example='pos = editor.cursor_line_col()\nprint("光标在", pos["line"], "行", pos["col"], "列")',
+    keywords=('光标', 'cursor_line_col', '位置'),
 )
 
-def editor_cursor(name=None):
+def editor_cursor_line_col(name=None, use_columnNumber=False):
     ed = _ed(name)
     c = ed.editor.textCursor()
-    return {'line': c.blockNumber() + 1, 'col': c.positionInBlock()}
+    line = c.blockNumber()
+    if use_columnNumber:
+        col = c.columnNumber()
+    else:
+        col = c.positionInBlock()
+    return {'line': line + 1, 'col': col}
+
+@function(
+    'editor.cursor_position', '获取光标位置偏移',
+    '返回当前光标偏移量。',
+    details='读取编辑器 QTextCursor 的 position()。',
+    signature='editor.cursor_position(name: str = None) -> int',
+    params=[Param('name', 'str', '可选的文件名，省略则操作当前编辑器。', default=None, required=False)],
+    returns='int 数值 offset',
+    returns_type='int',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
+    example='offset = editor.cursor_position()\nprint("光标在偏移量",offset)',
+    keywords=('光标', 'cursor_position', '位置'),
+)
+
+def editor_cursor_position(name=None):
+    ed = _ed(name)
+    c = ed.editor.textCursor()
+    return int(c.position())
+
 
 
 @function(
@@ -283,10 +332,10 @@ def editor_select_all(name=None):
 
 
 @function(
-    'editor.select', '按字符偏移选中文本',
+    'editor.select_area_offset', '按字符绝对偏移选中文本',
     '选中从 start 到 end（字符偏移，从 0 开始）之间的文本。',
     details='通过 QTextCursor 设置选区：先定位到 start，再用 KeepAnchor 移动到 end；返回实际选中的文本。',
-    signature='editor.select(start: int, end: int, name: str = None) -> str',
+    signature='editor.select_area_offset(start: int, end: int, name: str = None) -> str',
     params=[
         Param('start', 'int', '选区起点（字符偏移，从 0 开始）。'),
         Param('end', 'int', '选区终点（字符偏移，不含）。'),
@@ -295,11 +344,11 @@ def editor_select_all(name=None):
     returns='选中的文本。',
     returns_type='str',
     raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
-    example='editor.select(0, 50)',
+    example='editor.select_area_offset(0, 50)',
     keywords=('选区', 'select', '范围'),
 )
 
-def editor_select(start, end, name=None):
+def editor_select_area_offset(start, end, name=None):
     ed = _ed(name)
     te = ed.editor
     c = te.textCursor()
@@ -309,6 +358,33 @@ def editor_select(start, end, name=None):
     c.setPosition(int(end), QTextCursor.MoveMode.KeepAnchor)
     te.setTextCursor(c)
     return _selected_text(ed)
+
+@function(
+    'editor.select_cursor_offset', '按相对指针偏移选中文本',
+    '选中从指针当前位置到偏移（正数向右）之间的文本。',
+    details='通过 QTextCursor 设置选区再用 KeepAnchor 移动到 offset；返回实际选中的文本。',
+    signature='editor.select_cursor_offset(offset: int, name: str = None) -> str',
+    params=[
+        Param('offset', 'int', '选区偏移量。'),
+        Param('name', 'str', '可选的文件名，省略则操作当前编辑器。', default=None, required=False),
+    ],
+    returns='选中的文本。',
+    returns_type='str',
+    raises='指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。',
+    example='editor.select_cursor_offset(50)',
+    keywords=('选区', 'select_cursor_offset', '范围'),
+)
+
+def editor_select_cursor_offset(offset, name=None):
+    ed = _ed(name)
+    te = ed.editor
+    c = te.textCursor()
+    c.clearSelection()
+    from ..qt_compat import QTextCursor
+    c.setPosition(int(offset+editor_cursor_position(name)), QTextCursor.MoveMode.KeepAnchor)
+    te.setTextCursor(c)
+    return _selected_text(ed)
+
 
 
 @function(
