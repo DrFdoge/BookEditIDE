@@ -13,6 +13,8 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 from collections import OrderedDict
 from types import SimpleNamespace
 
+from .i18n import retranslate
+
 
 class Param(object):
     """函数参数的文档描述。"""
@@ -30,7 +32,7 @@ class Param(object):
         return {
             'name': self.name,
             'type': self.type,
-            'desc': self.desc,
+            'desc': retranslate(self.desc),
             'default': self.default,
             'required': self.required,
         }
@@ -73,9 +75,9 @@ class FunctionSpec(object):
             'namespace': self.namespace,
             'member': self.member,
             'group': self.group,
-            'group_title': GROUPS_BY_ID.get(self.group, {}).get('title', self.group),
-            'title': self.title,
-            'summary': self.summary,
+            'group_title': retranslate(GROUPS_BY_ID.get(self.group, {}).get('title', self.group)),
+            'title': retranslate(self.title),
+            'summary': retranslate(self.summary),
             'is_user': False,
             'modifies': self.modifies,
         }
@@ -84,14 +86,14 @@ class FunctionSpec(object):
         """用于右侧文档面板与补全提示的完整文档。"""
         ans = self.to_catalog_dict()
         ans.update({
-            'details': self.details,
-            'signature': self.signature,
+            'details': retranslate(self.details),
+            'signature': retranslate(self.signature),
             'params': [p.to_dict() for p in self.params],
-            'returns': self.returns,
-            'returns_type': self.returns_type,
-            'example': self.example,
-            'raises': self.raises,
-            'keywords': self.keywords,
+            'returns': retranslate(self.returns),
+            'returns_type': retranslate(self.returns_type),
+            'example': retranslate(self.example),
+            'raises': retranslate(self.raises),
+            'keywords': [retranslate(k) for k in self.keywords],
         })
         return ans
 

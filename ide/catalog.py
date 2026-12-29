@@ -14,7 +14,8 @@ import inspect
 import json
 import threading
 
-from . import registry, userscripts
+from . import i18n, registry, userscripts
+from .i18n import _, retranslate
 
 # 函数实现模块的加载状态（只加载一次）
 _loaded = False
@@ -62,15 +63,16 @@ def get_catalog():
     for g in registry.iter_groups():
         groups.append({
             'id': g['id'],
-            'title': g['title'],
-            'description': g.get('description', ''),
-            'details': g.get('details', ''),
+            'title': retranslate(g['title']),
+            'description': retranslate(g.get('description', '')),
+            'details': retranslate(g.get('details', '')),
             'functions': [spec.to_catalog_dict() for spec in g['functions']],
         })
     return {
         'groups': groups,
         'user_functions': userscripts.list_functions(),
         'load_errors': load_errors(),
+        'language': i18n.current_language(),
     }
 
 
@@ -84,7 +86,7 @@ def get_doc(name):
     for item in userscripts.user_function_specs():
         if item['name'] == name:
             return item
-    return {'error': '未找到函数：%s' % name}
+    return {'error': _([{'kind': 'en', 'text': 'Function not found: %s'}, {'kind': 'zh_cn', 'text': '未找到函数：%s'}]) % name}
 
 
 def find_by_prefix(prefix):
@@ -139,12 +141,12 @@ def _member_signature(name, obj):
 
 def _member_kind(obj):
     if inspect.ismodule(obj):
-        return '模块'
+        return _([{'kind': 'en', 'text': 'Module'}, {'kind': 'zh_cn', 'text': '模块'}])
     if inspect.isclass(obj):
-        return '类'
+        return _([{'kind': 'en', 'text': 'Class'}, {'kind': 'zh_cn', 'text': '类'}])
     if inspect.isroutine(obj):
-        return '函数'
-    return '属性'
+        return _([{'kind': 'en', 'text': 'Function'}, {'kind': 'zh_cn', 'text': '函数'}])
+    return _([{'kind': 'en', 'text': 'Attributes'}, {'kind': 'zh_cn', 'text': '属性'}])
 
 
 def _describe_member(name, obj):
@@ -158,7 +160,7 @@ def _describe_member(name, obj):
         fget = getattr(obj, 'fget', None)
         return {
             'name': name,
-            'kind': '属性',
+            'kind': _([{'kind': 'en', 'text': 'Attributes'}, {'kind': 'zh_cn', 'text': '属性'}]),
             'signature': '',
             'summary': _first_doc_line(fget) if fget is not None else '',
         }
@@ -242,6 +244,17 @@ def _describe_object_members(obj):
     return members
 
 
+def _localize(obj):
+    """递归把结果中的 LocalizedText 按当前界面语言转成普通字符串。"""
+    if isinstance(obj, i18n.LocalizedText):
+        return retranslate(obj)
+    if isinstance(obj, dict):
+        return {k: _localize(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_localize(v) for v in obj]
+    return obj
+
+
 def get_module_members(name):
     """
     返回某个模块 / 命名空间 / 对象（类）的成员列表，供编辑器补全使用。
@@ -272,7 +285,7 @@ def get_module_members(name):
     load_functions()
     name = (name or '').strip()
     if not name:
-        return {'ok': False, 'error': '模块名为空', 'members': []}
+        return {'ok': False, 'error': _([{'kind': 'en', 'text': 'Module name is empty'}, {'kind': 'zh_cn', 'text': '模块名为空'}]), 'members': []}
 
     # 1) 内置命名空间（book / files / editor / ...）
     group = registry.GROUPS.get(name)
@@ -281,34 +294,34 @@ def get_module_members(name):
         for spec in group['functions']:
             members.append({
                 'name': spec.member,
-                'kind': '函数',
+                'kind': _([{'kind': 'en', 'text': 'Function'}, {'kind': 'zh_cn', 'text': '函数'}]),
                 'signature': spec.signature,
                 'summary': spec.title,
                 'full_name': spec.name,
                 'modifies': bool(spec.modifies),
             })
         members.sort(key=lambda m: m['name'])
-        return {
+        return _localize({
             'ok': True,
             'name': name,
             'kind': 'namespace',
             'members': members,
-        }
+        })
 
     cached = _module_members_cache.get(name)
     if cached is not None:
-        return cached
+        return _localize(cached)
 
     obj = _import_object(name)
     if obj is None:
         res = {
             'ok': False,
             'name': name,
-            'error': '无法导入模块或对象：%s' % name,
+            'error': _([{'kind': 'en', 'text': 'Cannot import module or object: %s'}, {'kind': 'zh_cn', 'text': '无法导入模块或对象：%s'}]) % name,
             'members': [],
         }
         _module_members_cache[name] = res
-        return res
+        return _localize(res)
 
     kind = 'module' if inspect.ismodule(obj) else ('class' if inspect.isclass(obj) else 'object')
     res = {
@@ -318,4 +331,4 @@ def get_module_members(name):
         'members': _describe_object_members(obj),
     }
     _module_members_cache[name] = res
-    return res
+    return _localize(res)

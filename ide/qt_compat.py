@@ -19,6 +19,7 @@ calibre 4.x 使用 ``PyQt5``，Qt 类分散在 ``PyQt5.QtCore`` / ``PyQt5.QtGui`
 """
 
 from __future__ import absolute_import, division, print_function, unicode_literals
+from .i18n import _
 
 # ---------------------------------------------------------------------------
 # 普通 Qt 类：优先 calibre 的 qt 统一层，失败则回退到 PyQt5（calibre 4.x）
@@ -144,7 +145,7 @@ def qt_enum(owner, enum_name, member):
     try:
         return getattr(owner, member)
     except Exception:
-        raise AttributeError('Qt 枚举不存在：%s.%s.%s' % (
+        raise AttributeError(_([{'kind': 'en', 'text': 'Qt Enumeration does not exist: %s.%s.%s'}, {'kind': 'zh_cn', 'text': 'Qt 枚举不存在：%s.%s.%s'}]) % (
             getattr(owner, '__name__', owner), enum_name, member))
 
 

@@ -29,6 +29,7 @@ from .qt_compat import (
 from calibre.utils.config import config_dir
 
 from . import bridge as bridge_module
+from .i18n import _
 
 WINDOW_TITLE = 'BookEdit IDE'
 
@@ -223,17 +224,14 @@ class IdeWindow(QWidget):
         missing = not os.path.exists(os.path.join(ui_dir, 'index.html'))
         if missing:
             self.page.setHtml(
-                '<html><body style="background:#1e1e1e;color:#ddd;font-family:sans-serif;padding:20px">'
-                '<h3>BookEdit IDE 前端资源缺失</h3>'
-                '<p>未找到 %s。请重新安装插件，或确认插件目录中包含 ui/index.html。</p>'
-                '</body></html>' % index.toString())
+                _([{'kind': 'en', 'text': '<html><body style="background:#1e1e1e;color:#ddd;font-family:sans-serif;padding:20px"><h3>BookEdit IDE Front-end resource missing </h3><p> not found %s. Please reinstall the plugin, or ensure the plugin directory contains ui/index.html. </p></body></html>'}, {'kind': 'zh_cn', 'text': '<html><body style="background:#1e1e1e;color:#ddd;font-family:sans-serif;padding:20px"><h3>BookEdit IDE 前端资源缺失</h3><p>未找到 %s。请重新安装插件，或确认插件目录中包含 ui/index.html。</p></body></html>'}]) % index.toString())
         else:
             # 用 file:// 加载时附带一个查询串，避免 WebEngine 使用旧缓存
             self.page.load(index)
 
     def _on_load_finished(self, ok):
         if not ok:
-            print('BookEdit IDE: 前端页面加载失败：', os.path.join(self.ui_dir, 'index.html'))
+            print(_([{'kind': 'en', 'text': 'BookEdit IDE: Front-end page load failed:'}, {'kind': 'zh_cn', 'text': 'BookEdit IDE: 前端页面加载失败：'}]), os.path.join(self.ui_dir, 'index.html'))
 
     def closeEvent(self, ev):
         # 关闭窗口时：结束元素拾取与调试会话。

@@ -9,20 +9,21 @@
 
 在 IDE 左侧函数库中单击任意函数可查看同样的中文文档；输入函数前缀、输入 `book.`、`files.` 等命名空间前缀，或导入 Python 模块后输入 `模块.`，补全列表都会给出对应成员。
 
-共 **145** 个内置函数，分为 **13** 个命名空间。
+共 **204** 个内置函数，分为 **14** 个命名空间。
 
 ## 目录
 
 - [书籍与容器（`book`）](#group-book) — 18 个函数：读取和修改当前正在编辑的电子书：元数据、章节、文件清单、保存、撤销与存档点。
 - [文件读写（`files`）](#group-files) — 11 个函数：读取和写入书籍内部的文本文件（HTML/CSS/OPF…）、添加/删除/重命名书内文件。
-- [编辑器操作（`editor`）](#group-editor) — 27 个函数：操作 bookedit 自带的代码编辑器：打开文件、读取/替换文本、光标与选区、插入、格式化、撤销。
+- [编辑器操作（`editor`）](#group-editor) — 30 个函数：操作 bookedit 自带的代码编辑器：打开文件、读取/替换文本、光标与选区、插入、格式化、撤销。
 - [界面控件（`ui`）](#group-ui) — 15 个函数：用选择器定位 bookedit 的按钮、输入框、菜单动作等控件，并执行点击、输入、按键等操作。
 - [元素审查（`inspect`）](#group-inspect) — 9 个函数：像浏览器开发者工具那样拾取 bookedit 的按钮/输入框/菜单动作，并执行点击、输入文本、发送按键等动作。
 - [预览面板（`preview`）](#group-preview) — 6 个函数：控制右侧的实时预览面板：刷新、跳转锚点、在预览中查找、开关自动刷新与同步。
-- [目录（`toc`）](#group-toc) — 4 个函数：读取书籍的目录（NCX/NAV）结构、生成内嵌目录页。
+- [目录（`toc`）](#group-toc) — 16 个函数：读取与编辑书籍目录（NCX/NAV）：读取/搜索目录项、添加、删除、上下移动、调整层级、修改标题与指向，以及生成内嵌目录页。
 - [书籍检查（`check`）](#group-check) — 3 个函数：运行 bookedit 的「检查书籍」功能：找出 HTML/CSS/OPF 错误、失效链接等问题，并自动修复可修复的项。
 - [书籍优化（`polish`）](#group-polish) — 11 个函数：对书籍执行自动优化：清理未使用的 CSS、智能标点、字体嵌入/子集化、升级 EPUB3、压缩图片等。
 - [文本与 HTML 工具（`text`）](#group-text) — 11 个函数：与书籍无关的文本处理工具：统计字数、HTML 转义/反转义、去除标签、提取正文、查找与替换。
+- [HTML 树操作（`html`）](#group-html) — 44 个函数：用标准库 html.parser 把 HTML 解析为可编辑的树对象：遍历、读写属性与内容、增添/删除/包裹元素，并用 CSS 选择器 / XPath 子集搜索后再序列化回 HTML。
 - [全局辅助（`app`）](#group-app) — 7 个函数：环境信息、延时等待、示例脚本等与具体操作无关的辅助函数。
 - [calibre 原生 API（`native`）](#group-native) — 10 个函数：直接访问 calibre / bookedit 的原生对象与模块（Boss、主窗口、Container、QAction 等），文档中给出对应的 import 包与用法示例。
 - [交互对话框（`dialog`）](#group-dialog) — 13 个函数：弹出 Qt 对话框与选择窗口：文本/数字输入、单选/多选列表、勾选列表、拖拽排序列表、文件/目录选择、表单、确认与消息提示。取消时返回 None。
@@ -1114,11 +1115,14 @@ print(files.exists("OEBPS/text/ch1_copy.xhtml"))
 | [`editor.text`](#fn-editor-text) | 读取编辑器中的文本 | — |
 | [`editor.set_text`](#fn-editor-set_text) | 替换编辑器中的全部文本 | 是 |
 | [`editor.insert`](#fn-editor-insert) | 在光标处插入文本 | 是 |
-| [`editor.goto`](#fn-editor-goto) | 跳转到指定行 | — |
-| [`editor.cursor`](#fn-editor-cursor) | 获取光标位置 | — |
+| [`editor.goto_line_col`](#fn-editor-goto_line_col) | 跳转到指定行 | — |
+| [`editor.goto_offset`](#fn-editor-goto_offset) | 跳转到指定行 | — |
+| [`editor.cursor_line_col`](#fn-editor-cursor_line_col) | 获取光标行列位置 | — |
+| [`editor.cursor_position`](#fn-editor-cursor_position) | 获取光标位置偏移 | — |
 | [`editor.selection`](#fn-editor-selection) | 获取选中的文本 | — |
 | [`editor.select_all`](#fn-editor-select_all) | 全选 | — |
-| [`editor.select`](#fn-editor-select) | 按字符偏移选中文本 | — |
+| [`editor.select_area_offset`](#fn-editor-select_area_offset) | 按字符绝对偏移选中文本 | — |
+| [`editor.select_cursor_offset`](#fn-editor-select_cursor_offset) | 按相对指针偏移选中文本 | — |
 | [`editor.wrap`](#fn-editor-wrap) | 包裹选中的文本 | 是 |
 | [`editor.find`](#fn-editor-find) | 在编辑器中查找文本 | — |
 | [`editor.undo`](#fn-editor-undo) | 编辑器撤销 | — |
@@ -1372,16 +1376,16 @@ editor.insert("<p>新段落</p>")
 
 ---
 
-<a id="fn-editor-goto"></a>
+<a id="fn-editor-goto_line_col"></a>
 
-### `editor.goto` — 跳转到指定行
+### `editor.goto_line_col` — 跳转到指定行
 
 **摘要**：把光标移动到指定行（可指定列），并滚动到可见位置。
 
 **签名**：
 
 ```python
-editor.goto(line: int, col: int = None, name: str = None) -> str
+editor.goto_line_col(line: int, col: int = None, name: str = None) -> str
 ```
 
 **详细说明**：行号从 1 开始。传入 ``col`` 时列号从 0 开始。
@@ -1403,25 +1407,98 @@ editor.goto(line: int, col: int = None, name: str = None) -> str
 **示例**：
 
 ```python
-editor.goto(10)
-editor.goto(10, 4)
+editor.goto_line_col(10)
+editor.goto_line_col(10, 4)
 ```
 
 ---
 
-<a id="fn-editor-cursor"></a>
+<a id="fn-editor-goto_offset"></a>
 
-### `editor.cursor` — 获取光标位置
+### `editor.goto_offset` — 跳转到指定行
+
+**摘要**：把光标移动到指定偏移，并滚动到可见位置。
+
+**签名**：
+
+```python
+editor.goto_offset(offset: int, name: str = None) -> str
+```
+
+**详细说明**：偏移从 0 开始。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `offset` | `int` | 是 | — | 偏移 0 开始）。 |
+| `name` | `str` | 否 | — | 可选的文件名，省略则操作当前编辑器。 |
+
+**返回值**：`str` 提示信息。
+
+**异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
+
+**关键词**：`跳转`、`偏移`、`goto`、`定位`
+
+**示例**：
+
+```python
+editor.goto_offset(10)
+editor.goto_offset(10, 4)
+```
+
+---
+
+<a id="fn-editor-cursor_line_col"></a>
+
+### `editor.cursor_line_col` — 获取光标行列位置
 
 **摘要**：返回当前光标所在的行号与列号。
 
 **签名**：
 
 ```python
-editor.cursor(name: str = None) -> dict
+editor.cursor_line_col(name: str = None, use_columnNumber: bool = False) -> dict
 ```
 
-**详细说明**：读取编辑器 QTextCursor 的 blockNumber（转为从 1 开始的行号）与 positionInBlock（从 0 开始的列号）。
+**详细说明**：读取编辑器 QTextCursor 的 blockNumber（转为从 1 开始的行号）。
+可通过use_columnNumber选择使用columnNumber（相对编辑器的行数） positionInBlock（默认。相对这一段句子开头的字符偏移）。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | `str` | 否 | — | 可选的文件名，省略则操作当前编辑器。 |
+| `use_columnNumber` | `bool` | 否 | — | 可选的切换控制，省略则使用positionInBlock。 |
+
+**返回值**：`dict` 字典 {"line": 行号(从1开始), "col": 列号(从0开始)}。
+
+**异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
+
+**关键词**：`光标`、`cursor_line_col`、`位置`
+
+**示例**：
+
+```python
+pos = editor.cursor_line_col()
+print("光标在", pos["line"], "行", pos["col"], "列")
+```
+
+---
+
+<a id="fn-editor-cursor_position"></a>
+
+### `editor.cursor_position` — 获取光标位置偏移
+
+**摘要**：返回当前光标偏移量。
+
+**签名**：
+
+```python
+editor.cursor_position(name: str = None) -> int
+```
+
+**详细说明**：读取编辑器 QTextCursor 的 position()。
 
 **参数**：
 
@@ -1429,17 +1506,17 @@ editor.cursor(name: str = None) -> dict
 |---|---|---|---|---|
 | `name` | `str` | 否 | — | 可选的文件名，省略则操作当前编辑器。 |
 
-**返回值**：`dict` 字典 {"line": 行号(从1开始), "col": 列号(从0开始)}。
+**返回值**：`int` int 数值 offset
 
 **异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
 
-**关键词**：`光标`、`cursor`、`位置`
+**关键词**：`光标`、`cursor_position`、`位置`
 
 **示例**：
 
 ```python
-pos = editor.cursor()
-print("光标在", pos["line"], "行", pos["col"], "列")
+offset = editor.cursor_position()
+print("光标在偏移量",offset)
 ```
 
 ---
@@ -1512,16 +1589,16 @@ editor.select_all()
 
 ---
 
-<a id="fn-editor-select"></a>
+<a id="fn-editor-select_area_offset"></a>
 
-### `editor.select` — 按字符偏移选中文本
+### `editor.select_area_offset` — 按字符绝对偏移选中文本
 
 **摘要**：选中从 start 到 end（字符偏移，从 0 开始）之间的文本。
 
 **签名**：
 
 ```python
-editor.select(start: int, end: int, name: str = None) -> str
+editor.select_area_offset(start: int, end: int, name: str = None) -> str
 ```
 
 **详细说明**：通过 QTextCursor 设置选区：先定位到 start，再用 KeepAnchor 移动到 end；返回实际选中的文本。
@@ -1543,7 +1620,42 @@ editor.select(start: int, end: int, name: str = None) -> str
 **示例**：
 
 ```python
-editor.select(0, 50)
+editor.select_area_offset(0, 50)
+```
+
+---
+
+<a id="fn-editor-select_cursor_offset"></a>
+
+### `editor.select_cursor_offset` — 按相对指针偏移选中文本
+
+**摘要**：选中从指针当前位置到偏移（正数向右）之间的文本。
+
+**签名**：
+
+```python
+editor.select_cursor_offset(offset: int, name: str = None) -> str
+```
+
+**详细说明**：通过 QTextCursor 设置选区再用 KeepAnchor 移动到 offset；返回实际选中的文本。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `offset` | `int` | 是 | — | 选区偏移量。 |
+| `name` | `str` | 否 | — | 可选的文件名，省略则操作当前编辑器。 |
+
+**返回值**：`str` 选中的文本。
+
+**异常**：指定文件不存在、未打开书籍或无法打开编辑器时抛出 IdeError。
+
+**关键词**：`选区`、`select_cursor_offset`、`范围`
+
+**示例**：
+
+```python
+editor.select_cursor_offset(50)
 ```
 
 ---
@@ -3174,7 +3286,7 @@ preview.split_mode(True)
 
 ## 目录（`toc`）
 
-读取书籍的目录（NCX/NAV）结构、生成内嵌目录页。
+读取与编辑书籍目录（NCX/NAV）：读取/搜索目录项、添加、删除、上下移动、调整层级、修改标题与指向，以及生成内嵌目录页。
 
 **本组函数索引**：
 
@@ -3183,6 +3295,18 @@ preview.split_mode(True)
 | [`toc.read`](#fn-toc-read) | 读取目录 | — |
 | [`toc.flat`](#fn-toc-flat) | 读取扁平化目录 | — |
 | [`toc.text`](#fn-toc-text) | 目录文本 | — |
+| [`toc.get`](#fn-toc-get) | 读取单个目录项 | — |
+| [`toc.find`](#fn-toc-find) | 搜索目录项 | — |
+| [`toc.add`](#fn-toc-add) | 添加目录项 | 是 |
+| [`toc.delete`](#fn-toc-delete) | 删除目录项 | 是 |
+| [`toc.move_up`](#fn-toc-move_up) | 目录项上移 | 是 |
+| [`toc.move_down`](#fn-toc-move_down) | 目录项下移 | 是 |
+| [`toc.move`](#fn-toc-move) | 移动目录项到指定位置 | 是 |
+| [`toc.indent`](#fn-toc-indent) | 目录项降级（变为子项） | 是 |
+| [`toc.outdent`](#fn-toc-outdent) | 目录项升级（提升一级） | 是 |
+| [`toc.set`](#fn-toc-set) | 修改目录项内容 | 是 |
+| [`toc.load`](#fn-toc-load) | 载入可编辑目录对象 | — |
+| [`toc.save`](#fn-toc-save) | 写回目录编辑对象 | 是 |
 | [`toc.insert_inline`](#fn-toc-insert_inline) | 插入内嵌目录页 | 是 |
 
 <a id="fn-toc-read"></a>
@@ -3197,7 +3321,7 @@ preview.split_mode(True)
 toc.read() -> list[dict]
 ```
 
-**详细说明**：返回一个列表，每个元素是一级目录项：{"title": 标题, "dest": 目标文件, "frag": 锚点, "children": [子目录项...]}。如果没有目录，返回空列表。
+**详细说明**：返回一个列表，每个元素是一级目录项：{"title": 标题, "dest": 目标文件, "frag": 锚点, "children": [子目录项...]}。如果没有目录，返回空列表。如果要按路径读取单个目录项，用 toc.get()；搜索目录项用 toc.find()。
 
 **参数**：
 
@@ -3279,6 +3403,500 @@ toc.text() -> str
 
 ```python
 print(toc.text())
+```
+
+---
+
+<a id="fn-toc-get"></a>
+
+### `toc.get` — 读取单个目录项
+
+**摘要**：按路径读取一个目录项（含其子项）。
+
+**签名**：
+
+```python
+toc.get(path: str | list[int]) -> dict
+```
+
+**详细说明**：path 是目录项路径：从 0 开始的索引列表，如 [0, 1] 表示第 1 个一级目录项的第 2 个子项；也支持字符串 "0.1"；负索引与 Python 列表语义一致。
+返回字典：{"path": 路径, "level": 层级(0 为一级), "title": 标题, "dest": 目标文件, "frag": 锚点, "children": [子项字典...]}，子项结构相同且带各自的 path。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `path` | `str \| list[int]` | 是 | — | 目录项路径，例如 [0, 1] 或 "0.1"。 |
+
+**返回值**：`dict` 目录项字典（含 children 子项列表）。
+
+**异常**：未打开书籍或路径不存在时抛出 IdeError。
+
+**关键词**：`目录`、`读取`、`单项`、`get`、`path`
+
+**示例**：
+
+```python
+item = toc.get([0])
+print(item["title"], "->", item["dest"], item["frag"])
+print("子项数:", len(item["children"]))
+```
+
+---
+
+<a id="fn-toc-find"></a>
+
+### `toc.find` — 搜索目录项
+
+**摘要**：按标题、目标文件或锚点搜索目录项，返回匹配项的路径与内容。
+
+**签名**：
+
+```python
+toc.find(query: str = None, title: str = None, dest: str = None, frag: str = None, level: int = None, exact: bool = False) -> list[dict]
+```
+
+**详细说明**：各条件之间是「并且」关系；全部省略时返回所有目录项（带路径的扁平列表）。
+query 同时匹配标题和目标文件；title / dest / frag 分别匹配对应字段；level 限定层级（0 表示一级目录）；exact=True 时要求完全相等（默认是不区分大小写的包含匹配）。
+每项返回 {"path": 路径, "level": 层级, "title": 标题, "dest": 目标文件, "frag": 锚点}，可直接把其中的 path 传给 toc.get / toc.set / toc.delete / toc.move 等函数。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `query` | `str` | 否 | — | 同时在标题和目标文件中搜索的关键词。 |
+| `title` | `str` | 否 | — | 按标题搜索。 |
+| `dest` | `str` | 否 | — | 按目标文件名搜索。 |
+| `frag` | `str` | 否 | — | 按锚点搜索（可带不带 "#"）。 |
+| `level` | `int` | 否 | — | 只匹配指定层级（0 表示一级目录）。 |
+| `exact` | `bool` | 否 | `False` | True 时要求完全相等，默认包含匹配（都不区分大小写）。 |
+
+**返回值**：`list[dict]` 匹配的目录项列表（按阅读顺序）。
+
+**异常**：未打开书籍或参数无效时抛出 IdeError。
+
+**关键词**：`目录`、`搜索`、`查找`、`find`、`定位`
+
+**示例**：
+
+```python
+for m in toc.find("第二章"):
+    print(m["path"], m["title"], "->", m["dest"])
+path = toc.find(dest="ch2.xhtml")[0]["path"]
+print(toc.get(path)["title"])
+```
+
+---
+
+<a id="fn-toc-add"></a>
+
+### `toc.add` — 添加目录项
+
+**摘要**：在目录中添加一个新的目录项，返回新项的路径。
+
+**签名**：
+
+```python
+toc.add(title: str, dest: str = "", frag: str = "", parent: str | list[int] = None, index: int = None) -> list[int]
+```
+
+**详细说明**：默认在根级（一级目录）末尾添加；用 parent 指定父项路径即可添加子项；用 index 指定插入位置（0 开始，负索引从末尾数，省略则追加到最后）。
+dest 是目标文件的书内规范名（如 "OEBPS/text/ch3.xhtml"，也可以用相对 OPF 的 href）；dest 中带 "#" 时会自动拆分为目标文件与锚点（如 "ch3.xhtml#sec1"）；dest 非空时会校验该文件在书中存在。只建立分组标题时 dest 留空即可。
+修改直接写回当前书籍（自动创建存档点并刷新界面）；返回新目录项的路径，可继续传给其他函数。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | `str` | 是 | — | 目录项标题。 |
+| `dest` | `str` | 否 | `` | 目标文件的书内规范名或 href，可带 "#锚点"；留空表示无链接的分组标题。 |
+| `frag` | `str` | 否 | `` | 锚点名称（带不带 "#" 都可以）；dest 已带 "#" 时省略即可。 |
+| `parent` | `str \| list[int]` | 否 | — | 父目录项的路径；None 或空列表表示添加到一级目录。 |
+| `index` | `int` | 否 | — | 在同级中的插入位置（0 开始，负索引从末尾数）；省略则追加到末尾。 |
+
+**返回值**：`list[int]` 新目录项的路径（索引列表）。
+
+**异常**：未打开书籍、父路径不存在、目标文件不存在或标题与目标都为空时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`目录`、`添加`、`新增`、`add`、`插入`
+
+**示例**：
+
+```python
+chs = book.chapters()
+p = toc.add("第三章", chs[-1]["name"])
+toc.add("第三章 第一节", chs[-1]["name"], "sec1", parent=p)
+print("新项路径:", p)
+```
+
+---
+
+<a id="fn-toc-delete"></a>
+
+### `toc.delete` — 删除目录项
+
+**摘要**：删除目录中的某一项；可选择保留其子项并提升到原层级。
+
+**签名**：
+
+```python
+toc.delete(path: str | list[int], keep_children: bool = False) -> dict
+```
+
+**详细说明**：path 指向要删除的目录项。默认连同其所有子项一起删除；keep_children=True 时只删除这一项本身，把它的子项按原顺序提升到它所在的位置。
+返回被删除项的内容快照（含 path/title/dest/frag/children）。修改直接写回当前书籍并刷新界面。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `path` | `str \| list[int]` | 是 | — | 要删除的目录项路径。 |
+| `keep_children` | `bool` | 否 | `False` | True 时保留子项并把它们提升到被删除项的位置；默认连同子项一起删除。 |
+
+**返回值**：`dict` 被删除目录项的快照字典。
+
+**异常**：未打开书籍或路径不存在时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`目录`、`删除`、`移除`、`delete`、`remove`
+
+**示例**：
+
+```python
+removed = toc.delete([1])
+print("已删除:", removed["title"])
+# 只删除分组标题、保留下面的子项：
+toc.delete([0], keep_children=True)
+```
+
+---
+
+<a id="fn-toc-move_up"></a>
+
+### `toc.move_up` — 目录项上移
+
+**摘要**：把目录项在同级中向上移动若干位。
+
+**签名**：
+
+```python
+toc.move_up(path: str | list[int], steps: int = 1) -> list[int]
+```
+
+**详细说明**：与它前面的同级目录项交换位置；steps 为移动步数（默认 1），已到同级最前面时保持不变。只影响同级顺序，不改变层级；跨层级或跨父项移动请用 toc.move()。
+返回移动后的新路径（已在最前时与原路径相同）。修改直接写回当前书籍并刷新界面。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `path` | `str \| list[int]` | 是 | — | 要移动的目录项路径。 |
+| `steps` | `int` | 否 | `1` | 向上移动的步数，默认 1。 |
+
+**返回值**：`list[int]` 移动后的新路径。
+
+**异常**：未打开书籍、路径不存在或 steps 为负数时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`目录`、`上移`、`移动`、`move_up`、`排序`
+
+**示例**：
+
+```python
+p = toc.move_up([1])
+print("新位置:", p)
+```
+
+---
+
+<a id="fn-toc-move_down"></a>
+
+### `toc.move_down` — 目录项下移
+
+**摘要**：把目录项在同级中向下移动若干位。
+
+**签名**：
+
+```python
+toc.move_down(path: str | list[int], steps: int = 1) -> list[int]
+```
+
+**详细说明**：与它后面的同级目录项交换位置；steps 为移动步数（默认 1），已到同级最后面时保持不变。只影响同级顺序，不改变层级；跨层级或跨父项移动请用 toc.move()。
+返回移动后的新路径（已在最后时与原路径相同）。修改直接写回当前书籍并刷新界面。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `path` | `str \| list[int]` | 是 | — | 要移动的目录项路径。 |
+| `steps` | `int` | 否 | `1` | 向下移动的步数，默认 1。 |
+
+**返回值**：`list[int]` 移动后的新路径。
+
+**异常**：未打开书籍、路径不存在或 steps 为负数时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`目录`、`下移`、`移动`、`move_down`、`排序`
+
+**示例**：
+
+```python
+p = toc.move_down([0])
+print("新位置:", p)
+```
+
+---
+
+<a id="fn-toc-move"></a>
+
+### `toc.move` — 移动目录项到指定位置
+
+**摘要**：把目录项移动到指定父项下的指定位置（可跨层级、跨分支）。
+
+**签名**：
+
+```python
+toc.move(path: str | list[int], parent: str | list[int] = None, index: int = None) -> list[int]
+```
+
+**详细说明**：path 是要移动的目录项；parent 是目标父项的路径（None 或空列表表示一级目录/根）；index 是移动后该项在目标父项 children 中的最终位置（0 开始，负索引从末尾数，省略则放到最后）。
+不能把目录项移动到它自身或它的子项之下。返回移动后的新路径。只调整顺序或层级、不改变标题和目标；修改直接写回当前书籍并刷新界面。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `path` | `str \| list[int]` | 是 | — | 要移动的目录项路径。 |
+| `parent` | `str \| list[int]` | 否 | — | 目标父项路径；None 或空列表表示移到一级目录。 |
+| `index` | `int` | 否 | — | 在目标父项中的最终位置（0 开始，负索引从末尾数）；省略则放到最后。 |
+
+**返回值**：`list[int]` 移动后的新路径。
+
+**异常**：未打开书籍、路径不存在或目标父项是其自身/子项时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`目录`、`移动`、`move`、`跨层级`、`重排`
+
+**示例**：
+
+```python
+# 把第 2 个一级项移到第 1 个一级项之下，作为第一个子项
+toc.move([1], [0], 0)
+# 移回一级目录末尾
+toc.move([0, 0], None)
+```
+
+---
+
+<a id="fn-toc-indent"></a>
+
+### `toc.indent` — 目录项降级（变为子项）
+
+**摘要**：把目录项降一级，成为前一个同级目录项的最后一个子项。
+
+**签名**：
+
+```python
+toc.indent(path: str | list[int]) -> list[int]
+```
+
+**详细说明**：相当于目录编辑器里的「缩进/降级」：该项会成为它前一个兄弟的最后一个子项，层级加 1。如果它已经是同级的第一个项（没有前一个兄弟可用于承接），会抛出 IdeError。
+返回降级后的新路径。修改直接写回当前书籍并刷新界面。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `path` | `str \| list[int]` | 是 | — | 要降级的目录项路径。 |
+
+**返回值**：`list[int]` 降级后的新路径。
+
+**异常**：未打开书籍、路径不存在或该项已是同级第一项时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`目录`、`降级`、`子项`、`缩进`、`indent`、`层级`
+
+**示例**：
+
+```python
+p = toc.indent([1])
+print("降级后的路径:", p)
+```
+
+---
+
+<a id="fn-toc-outdent"></a>
+
+### `toc.outdent` — 目录项升级（提升一级）
+
+**摘要**：把目录项提升一级，成为其父项的兄弟（紧跟在父项之后）。
+
+**签名**：
+
+```python
+toc.outdent(path: str | list[int]) -> list[int]
+```
+
+**详细说明**：相当于目录编辑器里的「取消缩进/升级」：该项从当前父项下移出，成为父项的兄弟并紧跟父项之后，层级减 1，其自身的子项保持不动。若它已经是一级目录项（没有父项），会抛出 IdeError。
+返回升级后的新路径。修改直接写回当前书籍并刷新界面。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `path` | `str \| list[int]` | 是 | — | 要升级的目录项路径。 |
+
+**返回值**：`list[int]` 升级后的新路径。
+
+**异常**：未打开书籍、路径不存在或该项已经是一级目录时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`目录`、`升级`、`父级`、`取消缩进`、`outdent`、`层级`
+
+**示例**：
+
+```python
+p = toc.outdent([0, 1])
+print("升级后的路径:", p)
+```
+
+---
+
+<a id="fn-toc-set"></a>
+
+### `toc.set` — 修改目录项内容
+
+**摘要**：修改目录项的标题、目标文件或锚点。
+
+**签名**：
+
+```python
+toc.set(path: str | list[int], title: str = None, dest: str = None, frag: str = None) -> dict
+```
+
+**详细说明**：只修改传入的非 None 参数，其余保持不变：
+  title  新标题（空字符串可清空标题）
+  dest   新的目标文件（书内规范名或相对 OPF 的 href，可带 "#锚点"）；传空字符串表示清除指向（同时清除锚点）
+  frag   新的锚点（空字符串表示清除锚点）
+dest 带 "#" 且未同时传 frag 时，会自动把 "#" 后的部分作为新锚点；dest 不带 "#" 且未传 frag 时保留原有锚点。dest 非空时会校验文件在书中存在。
+返回修改后的目录项字典（结构同 toc.get）。修改直接写回当前书籍并刷新界面。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `path` | `str \| list[int]` | 是 | — | 要修改的目录项路径。 |
+| `title` | `str` | 否 | — | 新标题；None 表示不修改。 |
+| `dest` | `str` | 否 | — | 新目标文件；None 表示不修改，空字符串表示清除指向。 |
+| `frag` | `str` | 否 | — | 新锚点；None 表示不修改，空字符串表示清除锚点。 |
+
+**返回值**：`dict` 修改后的目录项字典（结构同 toc.get）。
+
+**异常**：未打开书籍、路径不存在或目标文件不存在时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`目录`、`修改`、`重命名`、`指向`、`set`、`更新`
+
+**示例**：
+
+```python
+toc.set([0], title="第一章 新标题")
+toc.set([1], dest="OEBPS/text/ch2.xhtml", frag="sec2")
+toc.set([1], dest="OEBPS/text/ch2.xhtml#sec2")
+toc.set([1], frag="")  # 只清除锚点
+```
+
+---
+
+<a id="fn-toc-load"></a>
+
+### `toc.load` — 载入可编辑目录对象
+
+**摘要**：把当前目录读入一个内存编辑对象（不立即写回），便于连续执行多步修改。
+
+**签名**：
+
+```python
+toc.load() -> TocEditor
+```
+
+**详细说明**：返回 TocEditor 对象，它的方法与同名顶层函数一致：
+  get(path) / find(...)  读取与搜索
+  add(title, dest="", frag="", parent=None, index=None) -> 新路径
+  delete(path, keep_children=False) -> 被删除项
+  move_up(path, steps=1) / move_down(path, steps=1) / move(path, parent=None, index=None)
+  indent(path) / outdent(path) / set(path, title=None, dest=None, frag=None)
+  read() / flat() / text()  查看内存中的当前目录内容
+  save()  写回书籍
+所有修改只作用于内存中的目录树；完成全部操作后调用 toc.save(editor)（或 editor.save()）一次性写回书籍。适合批量添加、批量调整顺序等需要多次操作且只写回一次的场景；单独一步修改直接调用同名顶层函数更简单。
+对象的 raw 属性可取得 calibre 原生 TOC 对象，用于高级操作。
+
+**参数**：
+
+（无参数）
+
+**返回值**：`TocEditor` 目录编辑对象（TocEditor）。
+
+**异常**：未打开书籍时抛出 IdeError。
+
+**关键词**：`目录`、`编辑`、`批量`、`load`、`组合`
+
+**示例**：
+
+```python
+t = toc.load()
+p = t.add("新章节", book.chapters()[-1]["name"])
+t.set(p, title="新章节（修订）")
+t.move_up(p)
+toc.save(t)
+```
+
+---
+
+<a id="fn-toc-save"></a>
+
+### `toc.save` — 写回目录编辑对象
+
+**摘要**：把 toc.load() 返回的目录编辑对象写回当前书籍。
+
+**签名**：
+
+```python
+toc.save(editor: TocEditor) -> str
+```
+
+**详细说明**：自动创建存档点（可在 bookedit 中撤销）、写回 NCX/NAV 并刷新 bookedit 界面与已打开的目录文件编辑器，同时把书籍标记为未保存（保存到磁盘请再调用 book.save()）。
+传入的不是 toc.load() 返回的对象时抛出 IdeError。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `editor` | `TocEditor` | 是 | — | toc.load() 返回的目录编辑对象。 |
+
+**返回值**：`str` 提示信息。
+
+**异常**：未找到 bookedit 主窗口、未打开书籍、参数无效或写入失败时抛出 IdeError。
+
+**⚠ 修改书籍**：此函数会修改书籍内容。修改后请记得调用 `book.save()` 保存（或在 bookedit 界面中确认保存）。
+
+**关键词**：`目录`、`保存`、`写回`、`save`、`提交`
+
+**示例**：
+
+```python
+t = toc.load()
+t.add("附录", "OEBPS/text/appendix.xhtml")
+toc.save(t)
 ```
 
 ---
@@ -4225,6 +4843,1840 @@ text.extract_cjk(s: str) -> str
 
 ```python
 print(text.extract_cjk("你好，World！"))
+```
+
+---
+
+<a id="group-html"></a>
+
+## HTML 树操作（`html`）
+
+用标准库 html.parser 把 HTML 解析为可编辑的树对象：遍历、读写属性与内容、增添/删除/包裹元素，并用 CSS 选择器 / XPath 子集搜索后再序列化回 HTML。
+
+**本组详细说明**：
+
+```text
+【树对象结构说明】
+
+一、整体结构
+  html.load(text) 返回 Document（文档根节点），树中每个节点都是 Node 的子类，
+  通过 parent / children 组成一棵双向连通的树。节点类型：
+
+  Document                 文档根节点（html.load 的返回值）
+  Element                  元素节点，如 <p class="a">文本</p>
+  Text                     文本节点，如 "文本"（raw=True 时序列化不转义）
+  Comment                  注释节点，如 <!-- 注释 -->
+  Declaration              声明节点，如 <!DOCTYPE html>
+  ProcessingInstruction    处理指令，如 <?xml version="1.0"?>
+  CData                    CDATA 节点，如 <![CDATA[...]]>
+
+  所有节点的公共属性（只读或由方法维护）：
+    kind        节点类型字符串：document / element / text / comment /
+                declaration / processing-instruction / cdata
+    parent      父节点（Document 的 parent 为 None，未挂载节点为 None）
+    children    直接子节点列表（按文档顺序）
+    tag         元素节点的标签名（保留原始大小写）；其他节点为 None
+    attrs       元素节点的属性字典（AttrMap）；其他节点为 None
+    data        文本/注释/声明/指令/CDATA 的内容；Document/Element 为 None
+
+二、Document（文档根节点）
+  属性：
+    children / parent          同上
+    root                       第一个元素子节点（通常是 <html>），没有则 None
+    html / head / body         文档中第一个 <html> / <head> / <body> 元素，
+                               找不到时为 None
+    text / inner_html / outer_html
+  文档的子节点依次是：XML 声明（如有）、空白文本、DOCTYPE、注释、
+  空白文本、<html> 元素等（解析时空白也保留为 Text 节点）。
+
+三、Element（元素节点）
+  属性：
+    tag / attrs / children / parent
+    classes                     class 属性按空白拆分后的列表（只读）
+    text                        读取/设置节点内全部文本（= get_text() / set_text()）
+    inner_html                  节点内部（子节点）序列化的 HTML（可赋值 set_html）
+    outer_html                  节点自身含子节点的 HTML（只读）
+    self_closing                解析时是否为 <tag/> 自闭合写法
+  方法：
+    get(name, default=None)     读取属性（不区分大小写）
+    set(name, value=None)       设置属性并返回自身；value=None 为布尔属性
+    has_attr(name)              是否存在属性
+    remove_attr(name)           删除属性并返回旧值；pop_attr(name, default)
+    classes / has_class(c) / add_class(c) / remove_class(c)
+    find / find_all / select / select_one / xpath    搜索（见下）
+    append / prepend / insert / extend / remove / replace_with
+    wrap / unwrap / clear / clone / to_dict
+    iter / descendants / elements / ancestors / siblings
+    get_text(separator, strip, skip_scripts) / set_text(t) / set_html(html)
+    append_html(html) / prepend_html(html)
+
+四、Text（文本节点）
+  属性：data（文本内容，可读写）、text（= data）、raw（True 时序列化不转义，
+        用于 script/style 内容）
+  方法：set_text(t)（等价于 node.text = t）、get_text()
+
+五、Comment / Declaration / ProcessingInstruction / CData
+  属性：data（内容；Comment 不含 <!-- -->，Declaration 不含开头 <! 与结尾 >，
+        ProcessingInstruction 不含 <? ?>，CData 为 CDATA[...] 原内容）
+  这些节点不能被 append 子节点（can_have_children=False）。
+
+六、AttrMap（属性字典）
+  查询/修改/删除属性名不区分大小写，但保留原始键名大小写（如 SVG 的
+  viewBox）；值为 None 表示无值的布尔属性。
+  node.attrs 返回的就是 AttrMap，直接修改字典会同步到节点。
+
+七、遍历与搜索（所有 Node 通用）
+  node.iter()                  文档顺序前序遍历（含自身）
+  node.descendants()           所有后代（不含自身）
+  node.elements(tag=None)      所有元素（含自身若自身是 Element）
+  node.ancestors()             祖先列表（父 -> 根）
+  node.siblings(elements_only) 兄弟列表（不含自身）
+  node.find(selector=None, tag=None, cls=None, id=None, attrs=None,
+            text=None, regex=False)          第一个匹配的后代元素
+  node.find_all(同上, limit=None)             所有匹配的后代元素
+  node.select(selector) / select_one(selector)  CSS 选择器子集
+  node.xpath(expr)             XPath 子集（返回节点列表或属性值字符串列表）
+
+八、增删改与序列化
+  node.append(child) / prepend(child) / insert(index, child)
+  node.remove(child=None)      不传 child 移除自身；传 child 移除该子节点
+  node.replace_with(new) / wrap(tag, attrs) / unwrap() / clear() / clone()
+  节点方法 child 参数：Node 对象，或普通字符串（作为文本节点加入，会被转义）
+  顶层 html.append / html.prepend / html.insert / html.replace / html.set_html /
+  html.append_html / html.prepend_html 的 child 参数：Node、HTML 片段字符串
+  （会被解析成节点）或节点列表；需要拼纯文本用 html.append_text
+  html.save(node)              序列化：文本/属性转义，script/style 原样输出，
+                               空元素（br/img 等）输出短标签，自闭合输出 <tag />；
+                               解析时未闭合的标签会在解析结束时自动闭合
+
+九、快速示例
+  doc = html.load(files.read("OEBPS/text/ch1.xhtml"))
+  for p in doc.find_all("p"):
+      print(p.get("class"), p.text)
+  h1 = doc.find("h1")
+  h1.set("id", "title").add_class("main")
+  doc.body.append(html.create("p", text="新增段落"))
+  files.write("OEBPS/text/ch1.xhtml", html.save(doc))
+
+  提示：在 IDE 中执行 html.treedata_info() 可随时打印本说明；
+        各节点类型的属性/方法清单也可用 dir(node) 或 node.to_dict() 查看。
+```
+
+**本组函数索引**：
+
+| 函数 | 说明 | 修改书籍 |
+|---|---|---|
+| [`html.load`](#fn-html-load) | 解析 HTML 为树对象 | — |
+| [`html.save`](#fn-html-save) | 树对象转回 HTML | — |
+| [`html.treedata_info`](#fn-html-treedata_info) | 树对象结构说明 | — |
+| [`html.create`](#fn-html-create) | 创建元素节点 | — |
+| [`html.text_node`](#fn-html-text_node) | 创建文本节点 | — |
+| [`html.comment`](#fn-html-comment) | 创建注释节点 | — |
+| [`html.fragment`](#fn-html-fragment) | 解析 HTML 片段 | — |
+| [`html.walk`](#fn-html-walk) | 遍历所有节点 | — |
+| [`html.elements`](#fn-html-elements) | 读取所有元素 | — |
+| [`html.children`](#fn-html-children) | 读取直接子节点 | — |
+| [`html.parent`](#fn-html-parent) | 读取父节点 | — |
+| [`html.ancestors`](#fn-html-ancestors) | 读取祖先节点 | — |
+| [`html.siblings`](#fn-html-siblings) | 读取兄弟节点 | — |
+| [`html.find`](#fn-html-find) | 搜索第一个元素 | — |
+| [`html.find_all`](#fn-html-find_all) | 搜索所有匹配元素 | — |
+| [`html.select`](#fn-html-select) | CSS 选择器查询 | — |
+| [`html.select_one`](#fn-html-select_one) | CSS 选择器查询第一个 | — |
+| [`html.xpath`](#fn-html-xpath) | XPath 子集查询 | — |
+| [`html.get`](#fn-html-get) | 读取属性值 | — |
+| [`html.set`](#fn-html-set) | 设置属性值 | — |
+| [`html.has_attr`](#fn-html-has_attr) | 判断属性是否存在 | — |
+| [`html.remove_attr`](#fn-html-remove_attr) | 删除属性 | — |
+| [`html.attrs`](#fn-html-attrs) | 读取全部属性 | — |
+| [`html.classes`](#fn-html-classes) | 读取 class 列表 | — |
+| [`html.add_class`](#fn-html-add_class) | 添加 class | — |
+| [`html.remove_class`](#fn-html-remove_class) | 移除 class | — |
+| [`html.text`](#fn-html-text) | 读取节点文本 | — |
+| [`html.set_text`](#fn-html-set_text) | 设置节点文本 | — |
+| [`html.set_html`](#fn-html-set_html) | 设置节点内部 HTML | — |
+| [`html.append_html`](#fn-html-append_html) | 追加 HTML 片段 | — |
+| [`html.prepend_html`](#fn-html-prepend_html) | 前置 HTML 片段 | — |
+| [`html.inner_html`](#fn-html-inner_html) | 读取内部 HTML | — |
+| [`html.append`](#fn-html-append) | 追加子节点 | — |
+| [`html.append_text`](#fn-html-append_text) | 追加纯文本 | — |
+| [`html.prepend`](#fn-html-prepend) | 前置子节点 | — |
+| [`html.insert`](#fn-html-insert) | 按位置插入子节点 | — |
+| [`html.remove`](#fn-html-remove) | 删除节点 | — |
+| [`html.replace`](#fn-html-replace) | 替换节点 | — |
+| [`html.wrap`](#fn-html-wrap) | 包裹元素 | — |
+| [`html.unwrap`](#fn-html-unwrap) | 展开元素 | — |
+| [`html.clear`](#fn-html-clear) | 清空子节点 | — |
+| [`html.clone`](#fn-html-clone) | 深拷贝节点 | — |
+| [`html.to_dict`](#fn-html-to_dict) | 树转字典 | — |
+| [`html.descendants`](#fn-html-descendants) | 读取所有后代节点 | — |
+
+<a id="fn-html-load"></a>
+
+### `html.load` — 解析 HTML 为树对象
+
+**摘要**：把 HTML/XHTML 文本解析为可编辑的 Document 树对象。
+
+**签名**：
+
+```python
+html.load(text: str | bytes) -> Document
+```
+
+**详细说明**：使用标准库 html.parser 解析文本，返回 Document（文档根节点）。
+所有后续操作都建立在这个树对象上，常用成员：
+  children / parent          直接子节点列表与父节点
+  iter() / descendants() / elements() / ancestors() / siblings()
+  find(...) / find_all(...) / select(sel) / select_one(sel) / xpath(expr)
+  get / set / has_attr / remove_attr / attrs / classes / add_class / remove_class
+  text / get_text(...) / set_text(t) / set_html(html)
+  inner_html / outer_html / append_html / prepend_html
+  append / prepend / insert / remove / replace_with / wrap / unwrap / clear / clone
+Document 还有 root / html / head / body 属性（找不到对应元素时为 None）。
+解析保留 XML 声明、DOCTYPE、注释、CDATA、处理指令以及标签/属性的原始大小写；script/style 的内部文本原样保存；解析时未闭合的标签会在解析结束时自动闭合。
+完整的树对象结构说明（各节点类型、属性、方法、示例）可调用 html.treedata_info() 获取。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `text` | `str \| bytes` | 是 | — | HTML/XHTML 文本（也可以是 HTML 片段）。 |
+
+**返回值**：`Document` Document 树对象（可继续传给 html.save 或其他 html.* 函数）。
+
+**异常**：解析失败时抛出 IdeError。
+
+**关键词**：`解析`、`load`、`html`、`树`、`Document`、`HTMLParser`
+
+**示例**：
+
+```python
+doc = html.load(files.read("OEBPS/text/ch1.xhtml"))
+for p in doc.find_all("p"):
+    print(p.get("class"), p.text)
+doc.body.append(html.create("p", text="新增段落"))
+files.write("OEBPS/text/ch1.xhtml", html.save(doc))
+```
+
+---
+
+<a id="fn-html-save"></a>
+
+### `html.save` — 树对象转回 HTML
+
+**摘要**：把 Document、Element 或其他节点序列化为 HTML 字符串。
+
+**签名**：
+
+```python
+html.save(tree: Node) -> str
+```
+
+**详细说明**：按文档顺序输出节点及其子节点：文本与属性值会被正确转义，script/style 内容原样输出，空元素（br/img 等）输出短标签，自闭合元素（如 <path/>）输出 <path ... />。
+传入 Document 时输出整个文档；传入某个 Element 时只输出该元素（含子节点）。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `tree` | `Node` | 是 | — | 要序列化的树或节点对象（Document / Element / Text 等）。 |
+
+**返回值**：`str` HTML 字符串。
+
+**异常**：传入的不是节点对象时抛出 IdeError。
+
+**关键词**：`序列化`、`save`、`输出`、`html`、`字符串`
+
+**示例**：
+
+```python
+doc = html.load("<p>你好</p>")
+print(html.save(doc))      # <p>你好</p>
+print(html.save(doc.root)) # <p>你好</p>
+```
+
+---
+
+<a id="fn-html-treedata_info"></a>
+
+### `html.treedata_info` — 树对象结构说明
+
+**摘要**：返回 HTML 树对象（Document / Element / Text 等）的结构说明文本。
+
+**签名**：
+
+```python
+html.treedata_info() -> str
+```
+
+**详细说明**：返回一段多行中文说明，列出：节点类型（Document / Element / Text / Comment / Declaration / ProcessingInstruction / CData）、公共属性（kind / parent / children / tag / attrs / data）、各类节点的属性与方法、AttrMap 属性字典、遍历与搜索、增删改与序列化约定，以及快速示例。
+不需要打开书籍，不依赖任何树对象。适合在 IDE 中直接 print 查看 API。
+
+**参数**：
+
+（无参数）
+
+**返回值**：`str` 树对象结构说明文本（纯字符串）。
+
+**关键词**：`树`、`结构`、`说明`、`文档`、`info`、`treedata`
+
+**示例**：
+
+```python
+print(html.treedata_info())
+```
+
+---
+
+<a id="fn-html-create"></a>
+
+### `html.create` — 创建元素节点
+
+**摘要**：创建一个新的元素节点（尚未挂载到任何树），可指定标签、属性与文本。
+
+**签名**：
+
+```python
+html.create(tag: str, attrs: dict = None, text: str = None) -> Element
+```
+
+**详细说明**：返回 Element 对象（parent 为 None），可用 parent.append(el)、parent.prepend(el)、node.insert(index, el) 等方式加入树。
+attrs 是属性名 -> 值字典；值为 None 表示无值的布尔属性（如 disabled）。
+text 是元素的纯文本内容（会被转义）；不传或为 None 表示不添加文本。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `tag` | `str` | 是 | — | 标签名，例如 "p"、"div"、"span"。 |
+| `attrs` | `dict` | 否 | — | 属性字典，例如 {"class": "note", "id": "n1"}。 |
+| `text` | `str` | 否 | — | 元素的纯文本内容。 |
+
+**返回值**：`Element` 新建的 Element 节点。
+
+**异常**：标签为空时抛出 IdeError。
+
+**关键词**：`创建`、`新建`、`create`、`元素`、`Element`
+
+**示例**：
+
+```python
+el = html.create("a", {"href": "ch1.xhtml", "class": "link"}, "第一章")
+doc = html.load("<div></div>")
+doc.root.append(el)
+print(html.save(doc))  # <div><a href="ch1.xhtml" class="link">第一章</a></div>
+```
+
+---
+
+<a id="fn-html-text_node"></a>
+
+### `html.text_node` — 创建文本节点
+
+**摘要**：创建一个文本节点对象（尚未挂载到树）。
+
+**签名**：
+
+```python
+html.text_node(text: str, raw: bool = False) -> Text
+```
+
+**详细说明**：返回 Text 对象，可 append 到元素中。raw=True 表示序列化时不转义（用于 script/style 内容），普通文本保持 raw=False。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `text` | `str` | 是 | — | 文本内容。 |
+| `raw` | `bool` | 否 | `False` | 是否原样输出（不转义），默认 False。 |
+
+**返回值**：`Text` 新建的 Text 节点。
+
+**关键词**：`文本`、`text`、`节点`、`创建`
+
+**示例**：
+
+```python
+doc = html.load("<p></p>")
+doc.root.append(html.text_node("你好 & 世界"))
+print(html.save(doc))  # <p>你好 &amp; 世界</p>
+```
+
+---
+
+<a id="fn-html-comment"></a>
+
+### `html.comment` — 创建注释节点
+
+**摘要**：创建一个 HTML 注释节点对象（尚未挂载到树）。
+
+**签名**：
+
+```python
+html.comment(text: str) -> Comment
+```
+
+**详细说明**：返回 Comment 对象（内容不含 <!-- --> 分隔符），可用 append 加入树。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `text` | `str` | 是 | — | 注释内容。 |
+
+**返回值**：`Comment` 新建的 Comment 节点。
+
+**关键词**：`注释`、`comment`、`创建`
+
+**示例**：
+
+```python
+doc = html.load("<div></div>")
+doc.root.append(html.comment("这里是注释"))
+print(html.save(doc))  # <div><!--这里是注释--></div>
+```
+
+---
+
+<a id="fn-html-fragment"></a>
+
+### `html.fragment` — 解析 HTML 片段
+
+**摘要**：把 HTML 片段解析为顶层节点列表（不包裹任何容器）。
+
+**签名**：
+
+```python
+html.fragment(text: str) -> list[Node]
+```
+
+**详细说明**：返回顶层节点列表（Text / Element / Comment 等），每个节点的 parent 为 None，可直接用 node.extend(html.fragment("...")) 或 html.append(node, "...") 加入树。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `text` | `str` | 是 | — | HTML 片段文本。 |
+
+**返回值**：`list[Node]` 顶层节点列表。
+
+**关键词**：`片段`、`fragment`、`解析`、`节点`
+
+**示例**：
+
+```python
+nodes = html.fragment("<b>粗体</b> 普通文本")
+doc = html.load("<p></p>")
+doc.root.extend(nodes)
+print(html.save(doc))  # <p><b>粗体</b> 普通文本</p>
+```
+
+---
+
+<a id="fn-html-walk"></a>
+
+### `html.walk` — 遍历所有节点
+
+**摘要**：按文档顺序返回树中的所有节点（包含传入节点自身）。
+
+**签名**：
+
+```python
+html.walk(node: Node, tag: str = None) -> list[Node]
+```
+
+**详细说明**：深度优先前序遍历，返回节点列表：包含 Document、Element、Text、Comment 等所有类型。
+传入 tag 时只返回标签匹配的元素（等价于 html.elements(node, tag)）。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 起始节点（Document 或 Element）。 |
+| `tag` | `str` | 否 | — | 只返回指定标签的元素（可选）。 |
+
+**返回值**：`list[Node]` 文档顺序的节点列表。
+
+**关键词**：`遍历`、`walk`、`节点`、`遍历所有`
+
+**示例**：
+
+```python
+doc = html.load("<div><p>一</p><span>二</span></div>")
+for n in html.walk(doc):
+    print(n.kind, getattr(n, "tag", ""))
+```
+
+---
+
+<a id="fn-html-elements"></a>
+
+### `html.elements` — 读取所有元素
+
+**摘要**：返回树中的所有元素（可选按标签过滤），按文档顺序排列。
+
+**签名**：
+
+```python
+html.elements(node: Node, tag: str = None) -> list[Element]
+```
+
+**详细说明**：包含传入的元素自身（如果它是 Element），然后依次深度优先遍历所有后代元素。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 起始节点（Document 或 Element）。 |
+| `tag` | `str` | 否 | — | 只返回指定标签的元素（可选）。 |
+
+**返回值**：`list[Element]` 元素节点列表。
+
+**关键词**：`元素`、`elements`、`遍历`、`读取`
+
+**示例**：
+
+```python
+doc = html.load("<div><p>一</p><p class="x">二</p></div>")
+for p in html.elements(doc, "p"):
+    print(p.text, p.get("class"))
+```
+
+---
+
+<a id="fn-html-children"></a>
+
+### `html.children` — 读取直接子节点
+
+**摘要**：返回节点的直接子节点列表（可选只返回指定标签的元素）。
+
+**签名**：
+
+```python
+html.children(node: Node, tag: str = None) -> list[Node]
+```
+
+**详细说明**：只返回直接子级，不递归；传入 tag 时只保留该标签的元素节点。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 父节点（Document 或 Element）。 |
+| `tag` | `str` | 否 | — | 只返回指定标签的元素（可选）。 |
+
+**返回值**：`list[Node]` 直接子节点列表。
+
+**关键词**：`子节点`、`children`、`直接子级`
+
+**示例**：
+
+```python
+doc = html.load("<ul><li>一</li><li>二</li></ul>")
+for li in html.children(doc.root, "li"):
+    print(li.text)
+```
+
+---
+
+<a id="fn-html-parent"></a>
+
+### `html.parent` — 读取父节点
+
+**摘要**：返回节点的父节点；文档根节点或未挂载节点返回 None。
+
+**签名**：
+
+```python
+html.parent(node: Node) -> Node | None
+```
+
+**详细说明**：Document 的 parent 为 None；被 append 到 Document 的元素 parent 是该 Document。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象。 |
+
+**返回值**：`Node | None` 父节点或 None。
+
+**关键词**：`父节点`、`parent`、`上级`
+
+**示例**：
+
+```python
+doc = html.load("<div><p>你好</p></div>")
+p = doc.find("p")
+print(html.parent(p).tag)  # div
+```
+
+---
+
+<a id="fn-html-ancestors"></a>
+
+### `html.ancestors` — 读取祖先节点
+
+**摘要**：返回节点的所有祖先节点列表（从直接父节点到文档根）。
+
+**签名**：
+
+```python
+html.ancestors(node: Node) -> list[Node]
+```
+
+**详细说明**：列表第一项是直接父节点，最后一项通常是 Document（文档根）。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象。 |
+
+**返回值**：`list[Node]` 祖先节点列表。
+
+**关键词**：`祖先`、`ancestors`、`上级`、`遍历`
+
+**示例**：
+
+```python
+doc = html.load("<html><body><div><p>你好</p></div></body></html>")
+p = doc.find("p")
+print([getattr(n, "tag", n.kind) for n in html.ancestors(p)])
+```
+
+---
+
+<a id="fn-html-siblings"></a>
+
+### `html.siblings` — 读取兄弟节点
+
+**摘要**：返回节点在同一父节点下的兄弟节点列表（不包含自身）。
+
+**签名**：
+
+```python
+html.siblings(node: Node, elements_only: bool = False) -> list[Node]
+```
+
+**详细说明**：默认返回所有类型的兄弟节点；elements_only=True 时只返回元素兄弟。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象。 |
+| `elements_only` | `bool` | 否 | `False` | 只返回元素兄弟，默认 False。 |
+
+**返回值**：`list[Node]` 兄弟节点列表。
+
+**关键词**：`兄弟`、`siblings`、`同级`
+
+**示例**：
+
+```python
+doc = html.load("<div><p>一</p><span>二</span></div>")
+p = doc.find("p")
+print([n.tag for n in html.siblings(p, elements_only=True)])
+```
+
+---
+
+<a id="fn-html-find"></a>
+
+### `html.find` — 搜索第一个元素
+
+**摘要**：在后代元素中搜索第一个匹配条件的元素，找不到返回 None。
+
+**签名**：
+
+```python
+html.find(tree: Node, selector: str = None, tag: str = None, cls: str = None, id: str = None, attrs: dict = None, text: str = None, regex: bool = False) -> Element | None
+```
+
+**详细说明**：各条件之间是「并且」关系，都可以省略（此时返回第一个后代元素）。
+selector 是 CSS 选择器（子集），例如 "div.note > p"、"#main a[href^="ch"]"；也可以不用 selector，而用 tag（标签名）、cls（class，支持空格分隔多个）、id、attrs（属性字典，值为 None 表示只要该属性存在）、text（文本包含匹配，regex=True 时按正则）。
+搜索范围是 tree 的后代（不含 tree 自身）。返回 Element 对象。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `tree` | `Node` | 是 | — | 起始树节点（Document 或 Element）。 |
+| `selector` | `str` | 否 | — | CSS 选择器（可选），例如 "p.intro"、"#main > p"、"a[href]"。 |
+| `tag` | `str` | 否 | — | 按标签名过滤（可选，不区分大小写）。 |
+| `cls` | `str` | 否 | — | 按 class 过滤（可选，空格分隔表示同时具有多个类）。 |
+| `id` | `str` | 否 | — | 按 id 属性精确过滤（可选）。 |
+| `attrs` | `dict` | 否 | — | 按属性过滤（可选），值 None 表示该属性存在即可。 |
+| `text` | `str` | 否 | — | 按元素文本包含匹配（可选）。 |
+| `regex` | `bool` | 否 | `False` | text 是否按正则表达式匹配，默认 False。 |
+
+**返回值**：`Element | None` 第一个匹配的 Element，找不到返回 None。
+
+**关键词**：`搜索`、`查找`、`find`、`选择器`、`CSS`、`元素`
+
+**示例**：
+
+```python
+doc = html.load(files.read("OEBPS/text/ch1.xhtml"))
+p = doc.find("p.intro")
+if p is not None:
+    print(p.text)
+title = html.find(doc, tag="h1")
+```
+
+---
+
+<a id="fn-html-find_all"></a>
+
+### `html.find_all` — 搜索所有匹配元素
+
+**摘要**：在后代元素中搜索所有匹配条件的元素，返回列表。
+
+**签名**：
+
+```python
+html.find_all(tree: Node, selector: str = None, tag: str = None, cls: str = None, id: str = None, attrs: dict = None, text: str = None, regex: bool = False, limit: int = None) -> list[Element]
+```
+
+**详细说明**：与 html.find 相同的过滤条件，但返回全部匹配元素（按文档顺序）。limit 可限制最多返回多少个。搜索范围是 tree 的后代（不含 tree 自身）。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `tree` | `Node` | 是 | — | 起始树节点（Document 或 Element）。 |
+| `selector` | `str` | 否 | — | CSS 选择器（可选）。 |
+| `tag` | `str` | 否 | — | 按标签名过滤（可选）。 |
+| `cls` | `str` | 否 | — | 按 class 过滤（可选）。 |
+| `id` | `str` | 否 | — | 按 id 过滤（可选）。 |
+| `attrs` | `dict` | 否 | — | 按属性过滤（可选）。 |
+| `text` | `str` | 否 | — | 按元素文本包含匹配（可选）。 |
+| `regex` | `bool` | 否 | `False` | text 是否按正则表达式匹配，默认 False。 |
+| `limit` | `int` | 否 | — | 最多返回多少个元素（可选）。 |
+
+**返回值**：`list[Element]` 匹配的元素列表（按文档顺序）。
+
+**关键词**：`搜索`、`查找`、`find_all`、`选择器`、`元素`、`列表`
+
+**示例**：
+
+```python
+doc = html.load("<div><p class="a">一</p><p>二</p></div>")
+for p in html.find_all(doc, "p"):
+    print(p.text)
+imgs = html.find_all(doc, tag="img", attrs={"src": None})
+```
+
+---
+
+<a id="fn-html-select"></a>
+
+### `html.select` — CSS 选择器查询
+
+**摘要**：用 CSS 选择器（子集）查询后代元素，返回匹配元素列表。
+
+**签名**：
+
+```python
+html.select(tree: Node, selector: str) -> list[Element]
+```
+
+**详细说明**：支持的选择器语法（子集）：
+  tag / *              标签名或任意元素
+  #id / .class         按 id 或 class 匹配（可组合：p#id.a.b）
+  [attr] [attr=v]      属性存在或相等；还支持 ~= ^= $= *= |=
+  空格 / > / + / ~     后代、直接子、相邻兄弟、后续兄弟
+  逗号                 并集（"p, span"）
+  :first-child :last-child :only-child :empty :root
+  :nth-child(2n+1) :nth-last-child(...) :nth-of-type(...)
+  :first-of-type :last-of-type :not(选择器)
+结果为按文档顺序排列的元素列表（不包含传入节点自身）。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `tree` | `Node` | 是 | — | 起始树节点（Document 或 Element）。 |
+| `selector` | `str` | 是 | — | CSS 选择器，例如 "div.content > p, span.note"。 |
+
+**返回值**：`list[Element]` 匹配的元素列表（按文档顺序）。
+
+**关键词**：`CSS`、`选择器`、`select`、`查询`、`搜索`
+
+**示例**：
+
+```python
+doc = html.load("<div id="main"><p class="a">一</p><span>二</span></div>")
+print([el.tag for el in html.select(doc, "div#main > p.a, span")])
+for el in html.select(doc, "p:not(.hidden)"):
+    print(el.text)
+```
+
+---
+
+<a id="fn-html-select_one"></a>
+
+### `html.select_one` — CSS 选择器查询第一个
+
+**摘要**：用 CSS 选择器（子集）查询第一个匹配的后代元素，找不到返回 None。
+
+**签名**：
+
+```python
+html.select_one(tree: Node, selector: str) -> Element | None
+```
+
+**详细说明**：语法与 html.select 相同，但只返回按文档顺序的第一个匹配元素。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `tree` | `Node` | 是 | — | 起始树节点（Document 或 Element）。 |
+| `selector` | `str` | 是 | — | CSS 选择器。 |
+
+**返回值**：`Element | None` 第一个匹配的 Element，找不到返回 None。
+
+**关键词**：`CSS`、`选择器`、`select_one`、`第一个`
+
+**示例**：
+
+```python
+doc = html.load("<div><p class="a">一</p><p class="a">二</p></div>")
+p = html.select_one(doc, "p.a")
+print(p.text)  # 一
+```
+
+---
+
+<a id="fn-html-xpath"></a>
+
+### `html.xpath` — XPath 子集查询
+
+**摘要**：用 XPath 子集表达式查询节点，返回节点列表（或属性值列表）。
+
+**签名**：
+
+```python
+html.xpath(tree: Node, expr: str) -> list[Node] | list[str]
+```
+
+**详细说明**：支持的 XPath 子集：
+  /html/body/p           绝对路径（从文档根开始）
+  //p                     任意深度的 p 元素
+  //p[@class="note"]      属性存在/相等（= != < <= > >=）
+  //a[@href] / //@href    属性存在 / 提取属性值（返回字符串列表）
+  //p[1] / //p[last()]    位置谓词，也支持 position() < 3
+  //p[text()] / //p[contains(@class, "x")]
+  contains() / starts-with() / not() / text() / comment() / node() / *
+  //div/p | //span        并集
+  相对表达式 p / ./p      从传入节点开始查找
+不带 / 的路径从 tree 开始；带 / 的路径从文档根开始。结果为按文档顺序的节点列表；属性提取（//@href）返回的是属性值字符串列表。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `tree` | `Node` | 是 | — | 起始树节点（Document 或 Element）。 |
+| `expr` | `str` | 是 | — | XPath 表达式（子集），例如 "//p[@class]" 或 "//@href"。 |
+
+**返回值**：`list[Node] | list[str]` 匹配的节点列表（或属性值字符串列表）。
+
+**关键词**：`xpath`、`查询`、`xpart`、`表达式`、`搜索`
+
+**示例**：
+
+```python
+doc = html.load("<html><body><p class="a">一</p><p>二</p></body></html>")
+for p in html.xpath(doc, "//p[@class]"):
+    print(p.text)
+links = html.xpath(doc, "//a/@href")
+```
+
+---
+
+<a id="fn-html-get"></a>
+
+### `html.get` — 读取属性值
+
+**摘要**：读取元素的某个属性值（属性名不区分大小写）；属性不存在时返回 default。
+
+**签名**：
+
+```python
+html.get(node: Element, name: str, default: str = None) -> str | None
+```
+
+**详细说明**：没有值的布尔属性（如 disabled）返回 None。只想判断属性是否存在请用 html.has_attr。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Element` | 是 | — | 元素节点。 |
+| `name` | `str` | 是 | — | 属性名（不区分大小写）。 |
+| `default` | `str` | 否 | — | 属性不存在时返回的默认值，默认 None。 |
+
+**返回值**：`str | None` 属性值或 default。
+
+**异常**：node 不是元素节点时抛出 IdeError。
+
+**关键词**：`属性`、`读取`、`get`、`attr`
+
+**示例**：
+
+```python
+doc = html.load("<a href="ch1.xhtml" class="link">第一章</a>")
+a = doc.find("a")
+print(html.get(a, "href"), html.get(a, "title", ""))
+```
+
+---
+
+<a id="fn-html-set"></a>
+
+### `html.set` — 设置属性值
+
+**摘要**：设置元素的属性值（不存在则新建，存在则覆盖），返回该元素。
+
+**签名**：
+
+```python
+html.set(node: Element, name: str, value: str = None) -> Element
+```
+
+**详细说明**：value 为 None 时表示无值的布尔属性（序列化为只有属性名，如 disabled）。属性名不区分大小写写入：若已有同名（忽略大小写）属性，会更新原属性并保留其大小写。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Element` | 是 | — | 元素节点。 |
+| `name` | `str` | 是 | — | 属性名。 |
+| `value` | `str` | 否 | — | 属性值；None 表示布尔属性（无值）。 |
+
+**返回值**：`Element` 该元素节点（可链式调用）。
+
+**异常**：node 不是元素节点时抛出 IdeError。
+
+**关键词**：`属性`、`设置`、`修改`、`set`、`attr`
+
+**示例**：
+
+```python
+doc = html.load("<img src="a.png">")
+img = doc.find("img")
+html.set(img, "alt", "封面")
+print(html.save(doc))  # <img src="a.png" alt="封面">
+```
+
+---
+
+<a id="fn-html-has_attr"></a>
+
+### `html.has_attr` — 判断属性是否存在
+
+**摘要**：判断元素是否拥有某个属性（属性名不区分大小写）。
+
+**签名**：
+
+```python
+html.has_attr(node: Element, name: str) -> bool
+```
+
+**详细说明**：与 html.get(node, name) is not None 不同，布尔属性（如 disabled）也返回 True。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Element` | 是 | — | 元素节点。 |
+| `name` | `str` | 是 | — | 属性名。 |
+
+**返回值**：`bool` 是否存在该属性。
+
+**异常**：node 不是元素节点时抛出 IdeError。
+
+**关键词**：`属性`、`判断`、`has_attr`
+
+**示例**：
+
+```python
+doc = html.load("<input disabled>")
+print(html.has_attr(doc.find("input"), "disabled"))  # True
+```
+
+---
+
+<a id="fn-html-remove_attr"></a>
+
+### `html.remove_attr` — 删除属性
+
+**摘要**：删除元素的某个属性，并返回被删除的旧值（属性不存在返回 None）。
+
+**签名**：
+
+```python
+html.remove_attr(node: Element, name: str | list[str]) -> str | None | list
+```
+
+**详细说明**：属性名不区分大小写。同时删除多个属性可传入列表。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Element` | 是 | — | 元素节点。 |
+| `name` | `str \| list[str]` | 是 | — | 要删除的属性名（可传列表一次删多个）。 |
+
+**返回值**：`str | None | list` 单个属性时返回旧值（不存在返回 None）；传列表时返回旧值列表。
+
+**异常**：node 不是元素节点时抛出 IdeError。
+
+**关键词**：`属性`、`删除`、`remove_attr`
+
+**示例**：
+
+```python
+doc = html.load("<p class="a" id="x">你好</p>")
+p = doc.find("p")
+print(html.remove_attr(p, "class"))  # a
+html.remove_attr(p, ["id"])
+print(html.save(doc))  # <p>你好</p>
+```
+
+---
+
+<a id="fn-html-attrs"></a>
+
+### `html.attrs` — 读取全部属性
+
+**摘要**：以字典形式返回元素的所有属性（可直接修改字典，即会同步到元素）。
+
+**签名**：
+
+```python
+html.attrs(node: Element) -> dict
+```
+
+**详细说明**：返回的是元素内部的属性字典（AttrMap，查询/修改不区分大小写，保留原始大小写）。
+如果只想看一份普通副本，用 dict(html.attrs(el))。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Element` | 是 | — | 元素节点。 |
+
+**返回值**：`dict` 属性字典（键为属性名，值为属性值或 None）。
+
+**异常**：node 不是元素节点时抛出 IdeError。
+
+**关键词**：`属性`、`全部`、`attrs`、`字典`
+
+**示例**：
+
+```python
+doc = html.load("<a href="ch1.xhtml" class="link">第一章</a>")
+a = doc.find("a")
+print(html.attrs(a))
+html.attrs(a)["class"] = "new"  # 直接修改也会生效
+```
+
+---
+
+<a id="fn-html-classes"></a>
+
+### `html.classes` — 读取 class 列表
+
+**摘要**：把元素的 class 属性按空白拆分为列表返回。
+
+**签名**：
+
+```python
+html.classes(node: Element) -> list[str]
+```
+
+**详细说明**：元素没有 class 属性时返回空列表。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Element` | 是 | — | 元素节点。 |
+
+**返回值**：`list[str]` class 名称列表。
+
+**异常**：node 不是元素节点时抛出 IdeError。
+
+**关键词**：`class`、`类`、`classes`
+
+**示例**：
+
+```python
+doc = html.load("<p class="a b">x</p>")
+print(html.classes(doc.find("p")))  # ['a', 'b']
+```
+
+---
+
+<a id="fn-html-add_class"></a>
+
+### `html.add_class` — 添加 class
+
+**摘要**：给元素添加一个或多个 class（空格分隔），已存在的不会重复添加，返回该元素。
+
+**签名**：
+
+```python
+html.add_class(node: Element, cls: str) -> Element
+```
+
+**详细说明**：如果元素原本没有 class 属性会自动创建。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Element` | 是 | — | 元素节点。 |
+| `cls` | `str` | 是 | — | 要添加的 class 名称（可用空格分隔多个）。 |
+
+**返回值**：`Element` 该元素节点。
+
+**异常**：node 不是元素节点时抛出 IdeError。
+
+**关键词**：`class`、`添加`、`add_class`
+
+**示例**：
+
+```python
+doc = html.load("<p class="a">x</p>")
+p = doc.find("p")
+html.add_class(p, "b c")
+print(html.save(doc))  # <p class="a b c">x</p>
+```
+
+---
+
+<a id="fn-html-remove_class"></a>
+
+### `html.remove_class` — 移除 class
+
+**摘要**：从元素移除一个或多个 class（空格分隔），返回该元素。
+
+**签名**：
+
+```python
+html.remove_class(node: Element, cls: str) -> Element
+```
+
+**详细说明**：移除后如果 class 属性为空，会一并删除 class 属性。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Element` | 是 | — | 元素节点。 |
+| `cls` | `str` | 是 | — | 要移除的 class 名称（可用空格分隔多个）。 |
+
+**返回值**：`Element` 该元素节点。
+
+**异常**：node 不是元素节点时抛出 IdeError。
+
+**关键词**：`class`、`移除`、`remove_class`
+
+**示例**：
+
+```python
+doc = html.load("<p class="a b">x</p>")
+html.remove_class(doc.find("p"), "a")
+print(html.save(doc))  # <p class="b">x</p>
+```
+
+---
+
+<a id="fn-html-text"></a>
+
+### `html.text` — 读取节点文本
+
+**摘要**：读取节点下所有文本拼接后的字符串（默认跳过 script/style）。
+
+**签名**：
+
+```python
+html.text(node: Node, separator: str = "", strip: bool = False, skip_scripts: bool = True) -> str
+```
+
+**详细说明**：递归收集节点下所有 Text 子节点的内容并拼接。
+separator 是多个文本片段之间的连接符（默认空字符串）；strip=True 时去掉首尾空白；skip_scripts=True（默认）时跳过 script/style 元素及其中的文本。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象（Document / Element / Text 等）。 |
+| `separator` | `str` | 否 | `` | 文本片段之间的连接符，默认空字符串。 |
+| `strip` | `bool` | 否 | `False` | 是否去掉首尾空白，默认 False。 |
+| `skip_scripts` | `bool` | 否 | `True` | 是否跳过 script/style 元素及其文本，默认 True。 |
+
+**返回值**：`str` 拼接后的文本。
+
+**异常**：node 不是节点对象时抛出 IdeError。
+
+**关键词**：`文本`、`读取`、`text`、`纯文本`
+
+**示例**：
+
+```python
+doc = html.load("<div><p>你好</p><p><b>世界</b></p></div>")
+print(html.text(doc.body))            # 你好世界
+print(html.text(doc.body, " | "))     # 你好 | 世界
+print(html.text(doc.body, strip=True))
+```
+
+---
+
+<a id="fn-html-set_text"></a>
+
+### `html.set_text` — 设置节点文本
+
+**摘要**：用纯文本替换节点的全部子节点（文本会被转义），返回该节点。
+
+**签名**：
+
+```python
+html.set_text(node: Node, text: str) -> Node
+```
+
+**详细说明**：会清空节点原有的所有子节点，然后添加一个文本子节点；text 为空字符串或 None 时只是清空子节点。
+需要写入 HTML 标记（如 <b>）时请用 html.set_html。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象（Document 或 Element）。 |
+| `text` | `str` | 是 | — | 要设置的纯文本内容。 |
+
+**返回值**：`Node` 该节点本身。
+
+**异常**：节点不接受子节点或参数无效时抛出 IdeError。
+
+**关键词**：`文本`、`设置`、`set_text`、`替换`
+
+**示例**：
+
+```python
+doc = html.load("<p><em>旧</em></p>")
+html.set_text(doc.find("p"), "新文本 & 符号")
+print(html.save(doc))  # <p>新文本 &amp; 符号</p>
+```
+
+---
+
+<a id="fn-html-set_html"></a>
+
+### `html.set_html` — 设置节点内部 HTML
+
+**摘要**：解析 HTML 片段并用其结果替换节点的全部子节点，返回该节点。
+
+**签名**：
+
+```python
+html.set_html(node: Node, html_text: str) -> Node
+```
+
+**详细说明**：与 html.set_text 类似，但参数是 HTML 标记文本（会被解析成节点）：例如 "<b>粗体</b> 普通"。传入空字符串会清空子节点。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象（Document 或 Element）。 |
+| `html_text` | `str` | 是 | — | 要写入内部的新 HTML 片段。 |
+
+**返回值**：`Node` 该节点本身。
+
+**异常**：节点不接受子节点或解析失败时抛出 IdeError。
+
+**关键词**：`html`、`设置`、`set_html`、`内部`、`替换`
+
+**示例**：
+
+```python
+doc = html.load("<p>旧内容</p>")
+html.set_html(doc.find("p"), "<b>粗体</b> 普通")
+print(html.save(doc))  # <p><b>粗体</b> 普通</p>
+```
+
+---
+
+<a id="fn-html-append_html"></a>
+
+### `html.append_html` — 追加 HTML 片段
+
+**摘要**：解析 HTML 片段并追加到节点的子节点末尾，返回追加的节点列表。
+
+**签名**：
+
+```python
+html.append_html(node: Node, html_text: str) -> list[Node]
+```
+
+**详细说明**：与 html.set_html 不同，不会清空原有子节点，只在末尾追加解析出来的节点。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象（Document 或 Element）。 |
+| `html_text` | `str` | 是 | — | 要追加的 HTML 片段。 |
+
+**返回值**：`list[Node]` 追加的节点列表。
+
+**异常**：节点不接受子节点或解析失败时抛出 IdeError。
+
+**关键词**：`追加`、`html`、`append_html`、`片段`
+
+**示例**：
+
+```python
+doc = html.load("<ul><li>第一</li></ul>")
+html.append_html(doc.find("ul"), "<li>第二</li><li>第三</li>")
+print(html.save(doc))
+```
+
+---
+
+<a id="fn-html-prepend_html"></a>
+
+### `html.prepend_html` — 前置 HTML 片段
+
+**摘要**：解析 HTML 片段并插入到节点的子节点开头，返回插入的节点列表。
+
+**签名**：
+
+```python
+html.prepend_html(node: Node, html_text: str) -> list[Node]
+```
+
+**详细说明**：与 html.append_html 相同，但插入到子节点最前面，原有子节点保持在后。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象（Document 或 Element）。 |
+| `html_text` | `str` | 是 | — | 要插入的 HTML 片段。 |
+
+**返回值**：`list[Node]` 插入的节点列表。
+
+**异常**：节点不接受子节点或解析失败时抛出 IdeError。
+
+**关键词**：`前置`、`html`、`prepend_html`、`片段`
+
+**示例**：
+
+```python
+doc = html.load("<ul><li>第二</li></ul>")
+html.prepend_html(doc.find("ul"), "<li>第一</li>")
+print(html.save(doc))
+```
+
+---
+
+<a id="fn-html-inner_html"></a>
+
+### `html.inner_html` — 读取内部 HTML
+
+**摘要**：返回节点内部（子节点）序列化后的 HTML 字符串。
+
+**签名**：
+
+```python
+html.inner_html(node: Node) -> str
+```
+
+**详细说明**：不包含节点自身的开始/结束标签；要包含自身请用 html.save(node)。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象。 |
+
+**返回值**：`str` 内部 HTML 字符串。
+
+**异常**：node 不是节点对象时抛出 IdeError。
+
+**关键词**：`html`、`内部`、`inner_html`、`读取`
+
+**示例**：
+
+```python
+doc = html.load("<p>你好 <b>世界</b></p>")
+print(html.inner_html(doc.find("p")))  # 你好 <b>世界</b>
+```
+
+---
+
+<a id="fn-html-append"></a>
+
+### `html.append` — 追加子节点
+
+**摘要**：把一个节点或 HTML 字符串追加到指定节点的子节点末尾，返回追加的节点。
+
+**签名**：
+
+```python
+html.append(node: Node, child: Node | str | list) -> Node | list[Node]
+```
+
+**详细说明**：child 可以是节点对象（Element / Text / Comment 等）、HTML 片段字符串（会被解析成节点）或节点列表；原有子节点保持不变。
+传入节点时如果它原本属于其他父节点，会先从原父节点移除再追加。
+只传普通文本而不希望被解析为 HTML 时，请用 html.append_text。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 父节点（Document 或 Element）。 |
+| `child` | `Node \| str \| list` | 是 | — | 要追加的子节点、HTML 片段字符串或节点列表。 |
+
+**返回值**：`Node | list[Node]` 追加后的节点（传入列表或含多个顶层节点时返回节点列表）。
+
+**异常**：节点不接受子节点、传入不支持的类型或形成循环引用时抛出 IdeError。
+
+**关键词**：`追加`、`添加`、`append`、`子节点`、`插入`
+
+**示例**：
+
+```python
+doc = html.load("<div><p>第一段</p></div>")
+div = doc.find("div")
+html.append(div, html.create("p", text="第二段"))
+html.append(div, "<p>第三段</p>")
+print(html.save(doc))
+```
+
+---
+
+<a id="fn-html-append_text"></a>
+
+### `html.append_text` — 追加纯文本
+
+**摘要**：把一个纯文本字符串追加为文本节点到指定节点末尾，返回新增的文本节点。
+
+**签名**：
+
+```python
+html.append_text(node: Node, text: str) -> Text
+```
+
+**详细说明**：与 html.append 不同，字符串不会被当作 HTML 解析，特殊字符会被转义。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 父节点（Document 或 Element）。 |
+| `text` | `str` | 是 | — | 要追加的纯文本。 |
+
+**返回值**：`Text` 新增的 Text 节点。
+
+**异常**：节点不接受子节点时抛出 IdeError。
+
+**关键词**：`追加`、`文本`、`append_text`、`纯文本`
+
+**示例**：
+
+```python
+doc = html.load("<p>你好</p>")
+html.append_text(doc.find("p"), " & <世界>")
+print(html.save(doc))  # <p>你好 &amp; &lt;世界&gt;</p>
+```
+
+---
+
+<a id="fn-html-prepend"></a>
+
+### `html.prepend` — 前置子节点
+
+**摘要**：把一个节点或 HTML 字符串插入到指定节点的子节点开头，返回插入的节点。
+
+**签名**：
+
+```python
+html.prepend(node: Node, child: Node | str | list) -> Node | list[Node]
+```
+
+**详细说明**：与 html.append 相同，但插入到最前面；原有子节点保持在后。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 父节点（Document 或 Element）。 |
+| `child` | `Node \| str \| list` | 是 | — | 要插入的子节点、HTML 片段字符串或节点列表。 |
+
+**返回值**：`Node | list[Node]` 插入后的节点（传入列表或含多个顶层节点时返回节点列表）。
+
+**异常**：节点不接受子节点、传入不支持的类型或形成循环引用时抛出 IdeError。
+
+**关键词**：`前置`、`插入`、`prepend`、`子节点`
+
+**示例**：
+
+```python
+doc = html.load("<ul><li>第二项</li></ul>")
+html.prepend(doc.find("ul"), "<li>第一项</li>")
+print(html.save(doc))
+```
+
+---
+
+<a id="fn-html-insert"></a>
+
+### `html.insert` — 按位置插入子节点
+
+**摘要**：在指定节点的子节点索引位置插入一个节点或 HTML 字符串，返回插入的节点。
+
+**签名**：
+
+```python
+html.insert(node: Node, index: int, child: Node | str) -> Node | list[Node]
+```
+
+**详细说明**：index 规则与 Python 列表一致（0 开始，负索引从末尾数，超出范围时插到末尾）。
+注意：index 指的是所有子节点（包括文本节点和空白文本）中的位置；如果只想在元素之间定位，可先用 html.children(node, tag) 取得元素子节点再计算。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 父节点（Document 或 Element）。 |
+| `index` | `int` | 是 | — | 插入位置索引（0 开始，负索引从末尾数）。 |
+| `child` | `Node \| str` | 是 | — | 要插入的子节点或 HTML 片段字符串。 |
+
+**返回值**：`Node | list[Node]` 插入后的节点（HTML 片段含多个顶层节点时返回节点列表）。
+
+**异常**：节点不接受子节点、index 无效或形成循环引用时抛出 IdeError。
+
+**关键词**：`插入`、`insert`、`子节点`、`位置`
+
+**示例**：
+
+```python
+doc = html.load("<ul><li>一</li><li>三</li></ul>")
+ul = doc.find("ul")
+html.insert(ul, 1, "<li>二</li>")
+print(html.save(doc))
+```
+
+---
+
+<a id="fn-html-remove"></a>
+
+### `html.remove` — 删除节点
+
+**摘要**：删除一个节点：不传 child 时把 node 自身从树中移除；传入 child 时从 node 中移除该子节点。
+
+**签名**：
+
+```python
+html.remove(node: Node, child: Node = None) -> Node
+```
+
+**详细说明**：两种用法：
+  html.remove(node)         把 node 自身从它的父节点中删除（node 的子孙也一起被删除）
+  html.remove(parent, child) 只从 parent 的子节点列表里移除 child
+被移除的节点会被返回，可再插入到其他地方。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象（或父节点）。 |
+| `child` | `Node` | 否 | — | 要移除的子节点（可选）；省略时移除 node 自身。 |
+
+**返回值**：`Node` 被移除的节点。
+
+**异常**：child 不是 node 的子节点时抛出 IdeError。
+
+**关键词**：`删除`、`移除`、`remove`、`节点`
+
+**示例**：
+
+```python
+doc = html.load("<div><p>一</p><p>二</p></div>")
+ps = doc.find_all("p")
+html.remove(ps[1])              # 删除第二段自身
+html.remove(doc.find("div"), ps[0])  # 或从父节点中删除第一段
+print(html.save(doc))           # <div></div>
+```
+
+---
+
+<a id="fn-html-replace"></a>
+
+### `html.replace` — 替换节点
+
+**摘要**：用新节点或 HTML 片段替换掉指定节点，返回新节点（或节点列表）。
+
+**签名**：
+
+```python
+html.replace(node: Node, new: Node | str | list) -> Node | list[Node]
+```
+
+**详细说明**：new 可以是节点对象、HTML 片段字符串，或包含多个节点的列表。
+原节点会被从树中移除，新节点占据它原来的位置。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 要被替换的节点。 |
+| `new` | `Node \| str \| list` | 是 | — | 新的节点、HTML 片段字符串或节点列表。 |
+
+**返回值**：`Node | list[Node]` 替换后的节点（新内容为多个节点时返回节点列表）。
+
+**异常**：节点没有父节点或形成循环引用时抛出 IdeError。
+
+**关键词**：`替换`、`replace`、`节点`
+
+**示例**：
+
+```python
+doc = html.load("<div><p>旧段落</p></div>")
+p = doc.find("p")
+html.replace(p, html.create("p", text="新段落"))
+html.replace(doc.find("p"), "<div>整块替换</div>")
+print(html.save(doc))
+```
+
+---
+
+<a id="fn-html-wrap"></a>
+
+### `html.wrap` — 包裹元素
+
+**摘要**：用一个新建的元素包裹指定节点（节点成为新元素的子节点），返回新建的包裹元素。
+
+**签名**：
+
+```python
+html.wrap(node: Node, tag: str, attrs: dict = None) -> Element
+```
+
+**详细说明**：例如把 <p> 包进 <div class="box">，或者把若干兄弟节点包进同一个容器。
+tag 为新元素的标签名，attrs 为新元素的属性字典（可选）。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 要被包裹的节点。 |
+| `tag` | `str` | 是 | — | 包裹元素的标签名。 |
+| `attrs` | `dict` | 否 | — | 包裹元素的属性字典（可选）。 |
+
+**返回值**：`Element` 新建的包裹元素。
+
+**异常**：节点没有父节点或标签为空时抛出 IdeError。
+
+**关键词**：`包裹`、`wrap`、`容器`、`外层`
+
+**示例**：
+
+```python
+doc = html.load("<p>你好</p>")
+p = doc.find("p")
+html.wrap(p, "div", {"class": "box"})
+print(html.save(doc))  # <div class="box"><p>你好</p></div>
+```
+
+---
+
+<a id="fn-html-unwrap"></a>
+
+### `html.unwrap` — 展开元素
+
+**摘要**：移除指定元素自身，把它的子节点提升到它原来的位置，返回该元素。
+
+**签名**：
+
+```python
+html.unwrap(node: Node) -> Node
+```
+
+**详细说明**：与 html.wrap 相反：去掉多余的包裹层，但保留其中的内容。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 要展开的节点。 |
+
+**返回值**：`Node` 被展开后的（已脱离树的）节点。
+
+**异常**：节点没有父节点时抛出 IdeError。
+
+**关键词**：`展开`、`unwrap`、`去除包裹`
+
+**示例**：
+
+```python
+doc = html.load("<div><span><b>粗体</b>普通</span></div>")
+html.unwrap(doc.find("span"))
+print(html.save(doc))  # <div><b>粗体</b>普通</div>
+```
+
+---
+
+<a id="fn-html-clear"></a>
+
+### `html.clear` — 清空子节点
+
+**摘要**：移除节点的全部子节点并返回该节点。
+
+**签名**：
+
+```python
+html.clear(node: Node) -> Node
+```
+
+**详细说明**：只清空子节点，不删除节点自身，也不删除属性。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 要清空的节点。 |
+
+**返回值**：`Node` 该节点本身。
+
+**异常**：node 不是节点对象时抛出 IdeError。
+
+**关键词**：`清空`、`clear`、`子节点`
+
+**示例**：
+
+```python
+doc = html.load("<div><p>一</p><p>二</p></div>")
+html.clear(doc.find("div"))
+print(html.save(doc))  # <div></div>
+```
+
+---
+
+<a id="fn-html-clone"></a>
+
+### `html.clone` — 深拷贝节点
+
+**摘要**：深拷贝一个节点及其全部子节点，返回一个新的独立节点树（parent 为 None）。
+
+**签名**：
+
+```python
+html.clone(node: Node) -> Node
+```
+
+**详细说明**：拷贝后的新节点与原节点互不影响，可修改后插入到别的位置。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 要拷贝的节点。 |
+
+**返回值**：`Node` 新的节点副本。
+
+**异常**：node 不是节点对象时抛出 IdeError。
+
+**关键词**：`拷贝`、`复制`、`clone`、`深拷贝`
+
+**示例**：
+
+```python
+doc = html.load("<div><p class="a">原文</p></div>")
+p = doc.find("p")
+copy = html.clone(p)
+html.set_text(copy, "副本")
+doc.find("div").append(copy)
+print(html.save(doc))
+```
+
+---
+
+<a id="fn-html-to_dict"></a>
+
+### `html.to_dict` — 树转字典
+
+**摘要**：把节点树转换成嵌套的普通字典（便于查看、调试或存入变量）。
+
+**签名**：
+
+```python
+html.to_dict(node: Node) -> dict
+```
+
+**详细说明**：每个节点是一个字典：{"kind": 类型, "tag": 标签（元素）, "attrs": 属性字典（元素）, "data": 内容（文本/注释等）, "children": [子节点字典...]}。
+这个结果是普通字典，修改它不会反过来影响原来的树。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 节点对象。 |
+
+**返回值**：`dict` 嵌套字典。
+
+**异常**：node 不是节点对象时抛出 IdeError。
+
+**关键词**：`字典`、`to_dict`、`调试`、`查看`
+
+**示例**：
+
+```python
+doc = html.load("<div class="a"><p>你好</p></div>")
+d = html.to_dict(doc)
+print(d["children"][0]["tag"])  # div
+```
+
+---
+
+<a id="fn-html-descendants"></a>
+
+### `html.descendants` — 读取所有后代节点
+
+**摘要**：返回节点的全部后代节点列表（按文档顺序，不包含节点自身）。
+
+**签名**：
+
+```python
+html.descendants(node: Node) -> list[Node]
+```
+
+**详细说明**：包含元素、文本、注释等所有类型的后代节点。只想要元素请用 html.elements。
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `node` | `Node` | 是 | — | 起始节点。 |
+
+**返回值**：`list[Node]` 后代节点列表。
+
+**异常**：node 不是节点对象时抛出 IdeError。
+
+**关键词**：`后代`、`descendants`、`遍历`
+
+**示例**：
+
+```python
+doc = html.load("<div><p>一</p><span>二</span></div>")
+print([n.kind for n in html.descendants(doc.root)])
 ```
 
 ---
@@ -5730,12 +8182,14 @@ if res is not None:
 | [`editor.commit`](#fn-editor-commit) | 把编辑器内容提交到容器 | 编辑器操作 | 把编辑器里尚未提交的修改写回书籍容器（不保存到磁盘）。 | 是 |
 | [`editor.copy`](#fn-editor-copy) | 复制 | 编辑器操作 | 复制编辑器中当前选中的文本到剪贴板。 | — |
 | [`editor.current`](#fn-editor-current) | 当前编辑的文件名 | 编辑器操作 | 返回当前标签页正在编辑的书内文件名；没有打开文件时返回 None。 | — |
-| [`editor.cursor`](#fn-editor-cursor) | 获取光标位置 | 编辑器操作 | 返回当前光标所在的行号与列号。 | — |
+| [`editor.cursor_line_col`](#fn-editor-cursor_line_col) | 获取光标行列位置 | 编辑器操作 | 返回当前光标所在的行号与列号。 | — |
+| [`editor.cursor_position`](#fn-editor-cursor_position) | 获取光标位置偏移 | 编辑器操作 | 返回当前光标偏移量。 | — |
 | [`editor.cut`](#fn-editor-cut) | 剪切 | 编辑器操作 | 剪切编辑器中当前选中的文本到剪贴板。 | — |
 | [`editor.find`](#fn-editor-find) | 在编辑器中查找文本 | 编辑器操作 | 在编辑器中查找指定文本并把光标定位（选中）到第一个匹配处。 | — |
 | [`editor.focus`](#fn-editor-focus) | 聚焦编辑器 | 编辑器操作 | 把键盘焦点交给当前（或指定）编辑器。 | — |
 | [`editor.format`](#fn-editor-format) | 格式化选中文本 | 编辑器操作 | 对 HTML 编辑器中选中的文本应用富文本格式（加粗、斜体、下划线等）。 | 是 |
-| [`editor.goto`](#fn-editor-goto) | 跳转到指定行 | 编辑器操作 | 把光标移动到指定行（可指定列），并滚动到可见位置。 | — |
+| [`editor.goto_line_col`](#fn-editor-goto_line_col) | 跳转到指定行 | 编辑器操作 | 把光标移动到指定行（可指定列），并滚动到可见位置。 | — |
+| [`editor.goto_offset`](#fn-editor-goto_offset) | 跳转到指定行 | 编辑器操作 | 把光标移动到指定偏移，并滚动到可见位置。 | — |
 | [`editor.insert`](#fn-editor-insert) | 在光标处插入文本 | 编辑器操作 | 在编辑器当前光标位置插入一段文本（会替换掉当前选中的内容）。 | 是 |
 | [`editor.insert_tag`](#fn-editor-insert_tag) | 插入 HTML 标签 | 编辑器操作 | 在光标处插入指定名称的 HTML 标签（如 p、div、h2）。 | 是 |
 | [`editor.list`](#fn-editor-list) | 已打开的编辑器列表 | 编辑器操作 | 列出当前在编辑器标签页中打开的所有文件名。 | — |
@@ -5743,8 +8197,9 @@ if res is not None:
 | [`editor.open`](#fn-editor-open) | 在编辑器中打开文件 | 编辑器操作 | 在 bookedit 的编辑器标签页中打开指定书内文件并切换过去。 | — |
 | [`editor.paste`](#fn-editor-paste) | 粘贴 | 编辑器操作 | 把剪贴板内容粘贴到编辑器光标处。 | — |
 | [`editor.redo`](#fn-editor-redo) | 编辑器重做 | 编辑器操作 | 重做编辑器中最近一次被撤销的输入。 | — |
-| [`editor.select`](#fn-editor-select) | 按字符偏移选中文本 | 编辑器操作 | 选中从 start 到 end（字符偏移，从 0 开始）之间的文本。 | — |
 | [`editor.select_all`](#fn-editor-select_all) | 全选 | 编辑器操作 | 选中编辑器中的全部文本。 | — |
+| [`editor.select_area_offset`](#fn-editor-select_area_offset) | 按字符绝对偏移选中文本 | 编辑器操作 | 选中从 start 到 end（字符偏移，从 0 开始）之间的文本。 | — |
+| [`editor.select_cursor_offset`](#fn-editor-select_cursor_offset) | 按相对指针偏移选中文本 | 编辑器操作 | 选中从指针当前位置到偏移（正数向右）之间的文本。 | — |
 | [`editor.selection`](#fn-editor-selection) | 获取选中的文本 | 编辑器操作 | 返回编辑器当前选中的文本；没有选中时返回空字符串。 | — |
 | [`editor.set_text`](#fn-editor-set_text) | 替换编辑器中的全部文本 | 编辑器操作 | 用给定文本整体替换编辑器中的内容（可撤销）。 | 是 |
 | [`editor.smart_comment`](#fn-editor-smart_comment) | 切换注释 | 编辑器操作 | 对选中内容或当前行切换注释状态（HTML/CSS 为 <!-- … -->，其它按语言语法）。 | — |
@@ -5763,6 +8218,50 @@ if res is not None:
 | [`files.rename`](#fn-files-rename) | 重命名书内文件 | 文件读写 | 重命名书内文件，并自动更新所有指向它的链接。 | 是 |
 | [`files.size`](#fn-files-size) | 文件大小 | 文件读写 | 返回书内文件的字节大小。 | — |
 | [`files.write`](#fn-files-write) | 写入书内文件 | 文件读写 | 用给定文本覆盖书内某个已存在的文本文件。 | 是 |
+| [`html.add_class`](#fn-html-add_class) | 添加 class | HTML 树操作 | 给元素添加一个或多个 class（空格分隔），已存在的不会重复添加，返回该元素。 | — |
+| [`html.ancestors`](#fn-html-ancestors) | 读取祖先节点 | HTML 树操作 | 返回节点的所有祖先节点列表（从直接父节点到文档根）。 | — |
+| [`html.append`](#fn-html-append) | 追加子节点 | HTML 树操作 | 把一个节点或 HTML 字符串追加到指定节点的子节点末尾，返回追加的节点。 | — |
+| [`html.append_html`](#fn-html-append_html) | 追加 HTML 片段 | HTML 树操作 | 解析 HTML 片段并追加到节点的子节点末尾，返回追加的节点列表。 | — |
+| [`html.append_text`](#fn-html-append_text) | 追加纯文本 | HTML 树操作 | 把一个纯文本字符串追加为文本节点到指定节点末尾，返回新增的文本节点。 | — |
+| [`html.attrs`](#fn-html-attrs) | 读取全部属性 | HTML 树操作 | 以字典形式返回元素的所有属性（可直接修改字典，即会同步到元素）。 | — |
+| [`html.children`](#fn-html-children) | 读取直接子节点 | HTML 树操作 | 返回节点的直接子节点列表（可选只返回指定标签的元素）。 | — |
+| [`html.classes`](#fn-html-classes) | 读取 class 列表 | HTML 树操作 | 把元素的 class 属性按空白拆分为列表返回。 | — |
+| [`html.clear`](#fn-html-clear) | 清空子节点 | HTML 树操作 | 移除节点的全部子节点并返回该节点。 | — |
+| [`html.clone`](#fn-html-clone) | 深拷贝节点 | HTML 树操作 | 深拷贝一个节点及其全部子节点，返回一个新的独立节点树（parent 为 None）。 | — |
+| [`html.comment`](#fn-html-comment) | 创建注释节点 | HTML 树操作 | 创建一个 HTML 注释节点对象（尚未挂载到树）。 | — |
+| [`html.create`](#fn-html-create) | 创建元素节点 | HTML 树操作 | 创建一个新的元素节点（尚未挂载到任何树），可指定标签、属性与文本。 | — |
+| [`html.descendants`](#fn-html-descendants) | 读取所有后代节点 | HTML 树操作 | 返回节点的全部后代节点列表（按文档顺序，不包含节点自身）。 | — |
+| [`html.elements`](#fn-html-elements) | 读取所有元素 | HTML 树操作 | 返回树中的所有元素（可选按标签过滤），按文档顺序排列。 | — |
+| [`html.find`](#fn-html-find) | 搜索第一个元素 | HTML 树操作 | 在后代元素中搜索第一个匹配条件的元素，找不到返回 None。 | — |
+| [`html.find_all`](#fn-html-find_all) | 搜索所有匹配元素 | HTML 树操作 | 在后代元素中搜索所有匹配条件的元素，返回列表。 | — |
+| [`html.fragment`](#fn-html-fragment) | 解析 HTML 片段 | HTML 树操作 | 把 HTML 片段解析为顶层节点列表（不包裹任何容器）。 | — |
+| [`html.get`](#fn-html-get) | 读取属性值 | HTML 树操作 | 读取元素的某个属性值（属性名不区分大小写）；属性不存在时返回 default。 | — |
+| [`html.has_attr`](#fn-html-has_attr) | 判断属性是否存在 | HTML 树操作 | 判断元素是否拥有某个属性（属性名不区分大小写）。 | — |
+| [`html.inner_html`](#fn-html-inner_html) | 读取内部 HTML | HTML 树操作 | 返回节点内部（子节点）序列化后的 HTML 字符串。 | — |
+| [`html.insert`](#fn-html-insert) | 按位置插入子节点 | HTML 树操作 | 在指定节点的子节点索引位置插入一个节点或 HTML 字符串，返回插入的节点。 | — |
+| [`html.load`](#fn-html-load) | 解析 HTML 为树对象 | HTML 树操作 | 把 HTML/XHTML 文本解析为可编辑的 Document 树对象。 | — |
+| [`html.parent`](#fn-html-parent) | 读取父节点 | HTML 树操作 | 返回节点的父节点；文档根节点或未挂载节点返回 None。 | — |
+| [`html.prepend`](#fn-html-prepend) | 前置子节点 | HTML 树操作 | 把一个节点或 HTML 字符串插入到指定节点的子节点开头，返回插入的节点。 | — |
+| [`html.prepend_html`](#fn-html-prepend_html) | 前置 HTML 片段 | HTML 树操作 | 解析 HTML 片段并插入到节点的子节点开头，返回插入的节点列表。 | — |
+| [`html.remove`](#fn-html-remove) | 删除节点 | HTML 树操作 | 删除一个节点：不传 child 时把 node 自身从树中移除；传入 child 时从 node 中移除该子节点。 | — |
+| [`html.remove_attr`](#fn-html-remove_attr) | 删除属性 | HTML 树操作 | 删除元素的某个属性，并返回被删除的旧值（属性不存在返回 None）。 | — |
+| [`html.remove_class`](#fn-html-remove_class) | 移除 class | HTML 树操作 | 从元素移除一个或多个 class（空格分隔），返回该元素。 | — |
+| [`html.replace`](#fn-html-replace) | 替换节点 | HTML 树操作 | 用新节点或 HTML 片段替换掉指定节点，返回新节点（或节点列表）。 | — |
+| [`html.save`](#fn-html-save) | 树对象转回 HTML | HTML 树操作 | 把 Document、Element 或其他节点序列化为 HTML 字符串。 | — |
+| [`html.select`](#fn-html-select) | CSS 选择器查询 | HTML 树操作 | 用 CSS 选择器（子集）查询后代元素，返回匹配元素列表。 | — |
+| [`html.select_one`](#fn-html-select_one) | CSS 选择器查询第一个 | HTML 树操作 | 用 CSS 选择器（子集）查询第一个匹配的后代元素，找不到返回 None。 | — |
+| [`html.set`](#fn-html-set) | 设置属性值 | HTML 树操作 | 设置元素的属性值（不存在则新建，存在则覆盖），返回该元素。 | — |
+| [`html.set_html`](#fn-html-set_html) | 设置节点内部 HTML | HTML 树操作 | 解析 HTML 片段并用其结果替换节点的全部子节点，返回该节点。 | — |
+| [`html.set_text`](#fn-html-set_text) | 设置节点文本 | HTML 树操作 | 用纯文本替换节点的全部子节点（文本会被转义），返回该节点。 | — |
+| [`html.siblings`](#fn-html-siblings) | 读取兄弟节点 | HTML 树操作 | 返回节点在同一父节点下的兄弟节点列表（不包含自身）。 | — |
+| [`html.text`](#fn-html-text) | 读取节点文本 | HTML 树操作 | 读取节点下所有文本拼接后的字符串（默认跳过 script/style）。 | — |
+| [`html.text_node`](#fn-html-text_node) | 创建文本节点 | HTML 树操作 | 创建一个文本节点对象（尚未挂载到树）。 | — |
+| [`html.to_dict`](#fn-html-to_dict) | 树转字典 | HTML 树操作 | 把节点树转换成嵌套的普通字典（便于查看、调试或存入变量）。 | — |
+| [`html.treedata_info`](#fn-html-treedata_info) | 树对象结构说明 | HTML 树操作 | 返回 HTML 树对象（Document / Element / Text 等）的结构说明文本。 | — |
+| [`html.unwrap`](#fn-html-unwrap) | 展开元素 | HTML 树操作 | 移除指定元素自身，把它的子节点提升到它原来的位置，返回该元素。 | — |
+| [`html.walk`](#fn-html-walk) | 遍历所有节点 | HTML 树操作 | 按文档顺序返回树中的所有节点（包含传入节点自身）。 | — |
+| [`html.wrap`](#fn-html-wrap) | 包裹元素 | HTML 树操作 | 用一个新建的元素包裹指定节点（节点成为新元素的子节点），返回新建的包裹元素。 | — |
+| [`html.xpath`](#fn-html-xpath) | XPath 子集查询 | HTML 树操作 | 用 XPath 子集表达式查询节点，返回节点列表（或属性值列表）。 | — |
 | [`inspect.click`](#fn-inspect-click) | 点击控件 | 元素审查 | 点击选择器定位到的按钮；若匹配到 QAction 则触发该动作。 | — |
 | [`inspect.describe`](#fn-inspect-describe) | 查看控件详情 | 元素审查 | 返回选择器定位到的控件的完整信息（不做任何操作）。 | — |
 | [`inspect.focus`](#fn-inspect-focus) | 让控件获得焦点 | 元素审查 | 把键盘焦点交给选择器定位到的控件。 | — |
@@ -5810,9 +8309,21 @@ if res is not None:
 | [`text.strip_scripts`](#fn-text-strip_scripts) | 去除 script/style 块 | 文本与 HTML 工具 | 删除 HTML 中的 <script> 和 <style> 块（连同其内容）。 | — |
 | [`text.strip_tags`](#fn-text-strip_tags) | 去除 HTML 标签 | 文本与 HTML 工具 | 删除文本中的所有 HTML 标签，只保留文本内容。 | — |
 | [`text.unescape`](#fn-text-unescape) | HTML 反转义 | 文本与 HTML 工具 | 把 HTML 实体（如 &amp; &lt; &#20013;）还原为普通字符。 | — |
+| [`toc.add`](#fn-toc-add) | 添加目录项 | 目录 | 在目录中添加一个新的目录项，返回新项的路径。 | 是 |
+| [`toc.delete`](#fn-toc-delete) | 删除目录项 | 目录 | 删除目录中的某一项；可选择保留其子项并提升到原层级。 | 是 |
+| [`toc.find`](#fn-toc-find) | 搜索目录项 | 目录 | 按标题、目标文件或锚点搜索目录项，返回匹配项的路径与内容。 | — |
 | [`toc.flat`](#fn-toc-flat) | 读取扁平化目录 | 目录 | 把目录树展开为按阅读顺序排列的扁平列表。 | — |
+| [`toc.get`](#fn-toc-get) | 读取单个目录项 | 目录 | 按路径读取一个目录项（含其子项）。 | — |
+| [`toc.indent`](#fn-toc-indent) | 目录项降级（变为子项） | 目录 | 把目录项降一级，成为前一个同级目录项的最后一个子项。 | 是 |
 | [`toc.insert_inline`](#fn-toc-insert_inline) | 插入内嵌目录页 | 目录 | 在书籍中生成并插入一个内嵌目录（Inline Table of Contents）页面。 | 是 |
+| [`toc.load`](#fn-toc-load) | 载入可编辑目录对象 | 目录 | 把当前目录读入一个内存编辑对象（不立即写回），便于连续执行多步修改。 | — |
+| [`toc.move`](#fn-toc-move) | 移动目录项到指定位置 | 目录 | 把目录项移动到指定父项下的指定位置（可跨层级、跨分支）。 | 是 |
+| [`toc.move_down`](#fn-toc-move_down) | 目录项下移 | 目录 | 把目录项在同级中向下移动若干位。 | 是 |
+| [`toc.move_up`](#fn-toc-move_up) | 目录项上移 | 目录 | 把目录项在同级中向上移动若干位。 | 是 |
+| [`toc.outdent`](#fn-toc-outdent) | 目录项升级（提升一级） | 目录 | 把目录项提升一级，成为其父项的兄弟（紧跟在父项之后）。 | 是 |
 | [`toc.read`](#fn-toc-read) | 读取目录 | 目录 | 读取当前书籍的目录（NCX 或 NAV）并返回树状结构。 | — |
+| [`toc.save`](#fn-toc-save) | 写回目录编辑对象 | 目录 | 把 toc.load() 返回的目录编辑对象写回当前书籍。 | 是 |
+| [`toc.set`](#fn-toc-set) | 修改目录项内容 | 目录 | 修改目录项的标题、目标文件或锚点。 | 是 |
 | [`toc.text`](#fn-toc-text) | 目录文本 | 目录 | 把当前目录转换为带缩进的文本（每行一项）。 | — |
 | [`ui.actions`](#fn-ui-actions) | 列出动作（菜单/工具栏命令） | 界面控件 | 列出 bookedit 中所有 QAction 动作及其 sid 与文本。 | — |
 | [`ui.buttons`](#fn-ui-buttons) | 列出按钮 | 界面控件 | 列出当前界面中所有按钮（QPushButton / QToolButton 等）及其文本与选择器。 | — |
@@ -5841,9 +8352,16 @@ if res is not None:
 | abspath | [`files.abspath`](#fn-files-abspath) |
 | action | [`native.action`](#fn-native-action) |
 | actions | [`ui.actions`](#fn-ui-actions) |
-| add | [`files.add`](#fn-files-add), [`polish.add_soft_hyphens`](#fn-polish-add_soft_hyphens) |
+| add | [`files.add`](#fn-files-add), [`polish.add_soft_hyphens`](#fn-polish-add_soft_hyphens), [`toc.add`](#fn-toc-add) |
+| add_class | [`html.add_class`](#fn-html-add_class) |
+| ancestors | [`html.ancestors`](#fn-html-ancestors) |
 | anchor | [`preview.anchor`](#fn-preview-anchor) |
 | API | [`native.describe`](#fn-native-describe) |
+| append | [`html.append`](#fn-html-append) |
+| append_html | [`html.append_html`](#fn-html-append_html) |
+| append_text | [`html.append_text`](#fn-html-append_text) |
+| attr | [`html.get`](#fn-html-get), [`html.set`](#fn-html-set) |
+| attrs | [`html.attrs`](#fn-html-attrs) |
 | author | [`book.set_authors`](#fn-book-set_authors) |
 | auto | [`preview.auto_reload`](#fn-preview-auto_reload) |
 | bold | [`editor.format`](#fn-editor-format) |
@@ -5859,53 +8377,71 @@ if res is not None:
 | checkbox | [`dialog.checklist`](#fn-dialog-checklist), [`ui.set_checked`](#fn-ui-set_checked) |
 | checklist | [`dialog.checklist`](#fn-dialog-checklist) |
 | checkpoint | [`book.checkpoint`](#fn-book-checkpoint) |
+| children | [`html.children`](#fn-html-children) |
 | choose | [`dialog.choose`](#fn-dialog-choose) |
 | cjk | [`text.count_cjk`](#fn-text-count_cjk), [`text.extract_cjk`](#fn-text-extract_cjk) |
+| class | [`html.add_class`](#fn-html-add_class), [`html.classes`](#fn-html-classes), [`html.remove_class`](#fn-html-remove_class) |
+| classes | [`html.classes`](#fn-html-classes) |
+| clear | [`html.clear`](#fn-html-clear) |
 | click | [`inspect.click`](#fn-inspect-click), [`ui.click`](#fn-ui-click) |
+| clone | [`html.clone`](#fn-html-clone) |
 | close | [`editor.close`](#fn-editor-close) |
-| comment | [`editor.smart_comment`](#fn-editor-smart_comment) |
+| comment | [`editor.smart_comment`](#fn-editor-smart_comment), [`html.comment`](#fn-html-comment) |
 | commit | [`editor.commit`](#fn-editor-commit) |
 | compress | [`polish.compress_images`](#fn-polish-compress_images) |
 | confirm | [`dialog.confirm`](#fn-dialog-confirm) |
 | container | [`native.container`](#fn-native-container) |
 | copy | [`editor.copy`](#fn-editor-copy), [`files.copy`](#fn-files-copy) |
 | count | [`text.count`](#fn-text-count) |
+| create | [`html.create`](#fn-html-create) |
 | css | [`editor.sort_css`](#fn-editor-sort_css), [`polish.remove_unused_css`](#fn-polish-remove_unused_css) |
+| CSS | [`html.find`](#fn-html-find), [`html.select`](#fn-html-select), [`html.select_one`](#fn-html-select_one) |
 | current | [`editor.current`](#fn-editor-current) |
-| cursor | [`editor.cursor`](#fn-editor-cursor) |
+| cursor_line_col | [`editor.cursor_line_col`](#fn-editor-cursor_line_col) |
+| cursor_position | [`editor.cursor_position`](#fn-editor-cursor_position) |
 | cut | [`editor.cut`](#fn-editor-cut) |
-| delete | [`files.delete`](#fn-files-delete) |
+| delete | [`files.delete`](#fn-files-delete), [`toc.delete`](#fn-toc-delete) |
+| descendants | [`html.descendants`](#fn-html-descendants) |
 | describe | [`inspect.describe`](#fn-inspect-describe), [`native.describe`](#fn-native-describe) |
 | dialog | [`dialog.form`](#fn-dialog-form), [`dialog.reorder`](#fn-dialog-reorder), [`dialog.text_input`](#fn-dialog-text_input) |
 | dialogs | [`ui.dialogs`](#fn-ui-dialogs) |
+| Document | [`html.load`](#fn-html-load) |
 | editors | [`native.editors`](#fn-native-editors) |
+| Element | [`html.create`](#fn-html-create) |
+| elements | [`html.elements`](#fn-html-elements) |
 | embed | [`polish.embed_fonts`](#fn-polish-embed_fonts) |
 | epub3 | [`polish.upgrade_book`](#fn-polish-upgrade_book) |
 | escape | [`text.escape`](#fn-text-escape) |
 | exists | [`book.exists`](#fn-book-exists), [`files.exists`](#fn-files-exists) |
 | filedialog | [`dialog.pick_dir`](#fn-dialog-pick_dir), [`dialog.pick_file`](#fn-dialog-pick_file), [`dialog.pick_files`](#fn-dialog-pick_files), [`dialog.save_file`](#fn-dialog-save_file) |
 | files | [`book.files`](#fn-book-files) |
-| find | [`editor.find`](#fn-editor-find), [`preview.find`](#fn-preview-find), [`ui.find`](#fn-ui-find) |
-| find_all | [`text.find_all`](#fn-text-find_all), [`ui.find_all`](#fn-ui-find_all) |
+| find | [`editor.find`](#fn-editor-find), [`html.find`](#fn-html-find), [`preview.find`](#fn-preview-find), [`toc.find`](#fn-toc-find), [`ui.find`](#fn-ui-find) |
+| find_all | [`html.find_all`](#fn-html-find_all), [`text.find_all`](#fn-text-find_all), [`ui.find_all`](#fn-ui-find_all) |
 | fix | [`check.fix`](#fn-check-fix) |
 | flat | [`toc.flat`](#fn-toc-flat) |
 | focus | [`editor.focus`](#fn-editor-focus), [`inspect.focus`](#fn-inspect-focus), [`ui.focus`](#fn-ui-focus) |
 | font | [`polish.embed_fonts`](#fn-polish-embed_fonts), [`polish.subset_fonts`](#fn-polish-subset_fonts) |
 | form | [`dialog.form`](#fn-dialog-form) |
 | format | [`editor.format`](#fn-editor-format) |
-| goto | [`editor.goto`](#fn-editor-goto) |
+| fragment | [`html.fragment`](#fn-html-fragment) |
+| get | [`html.get`](#fn-html-get), [`toc.get`](#fn-toc-get) |
+| goto | [`editor.goto_line_col`](#fn-editor-goto_line_col), [`editor.goto_offset`](#fn-editor-goto_offset) |
 | gui | [`native.gui`](#fn-native-gui) |
+| has_attr | [`html.has_attr`](#fn-html-has_attr) |
 | help | [`app.help`](#fn-app-help), [`polish.help`](#fn-polish-help) |
 | HTML | [`files.read`](#fn-files-read) |
-| html | [`text.escape`](#fn-text-escape), [`text.strip_tags`](#fn-text-strip_tags), [`text.unescape`](#fn-text-unescape) |
+| html | [`html.append_html`](#fn-html-append_html), [`html.inner_html`](#fn-html-inner_html), [`html.load`](#fn-html-load), [`html.prepend_html`](#fn-html-prepend_html), [`html.save`](#fn-html-save), [`html.set_html`](#fn-html-set_html), [`text.escape`](#fn-text-escape), [`text.strip_tags`](#fn-text-strip_tags), [`text.unescape`](#fn-text-unescape) |
+| HTMLParser | [`html.load`](#fn-html-load) |
 | hyphen | [`polish.add_soft_hyphens`](#fn-polish-add_soft_hyphens), [`polish.remove_soft_hyphens`](#fn-polish-remove_soft_hyphens) |
 | ide | [`app.open_ide`](#fn-app-open_ide) |
 | image | [`polish.compress_images`](#fn-polish-compress_images) |
 | import | [`native.import_module`](#fn-native-import_module) |
-| info | [`app.info`](#fn-app-info), [`book.info`](#fn-book-info) |
+| indent | [`toc.indent`](#fn-toc-indent) |
+| info | [`app.info`](#fn-app-info), [`book.info`](#fn-book-info), [`html.treedata_info`](#fn-html-treedata_info) |
 | inline | [`toc.insert_inline`](#fn-toc-insert_inline) |
+| inner_html | [`html.inner_html`](#fn-html-inner_html) |
 | inputs | [`ui.inputs`](#fn-ui-inputs) |
-| insert | [`editor.insert`](#fn-editor-insert) |
+| insert | [`editor.insert`](#fn-editor-insert), [`html.insert`](#fn-html-insert) |
 | inspect | [`inspect.pick`](#fn-inspect-pick) |
 | jacket | [`polish.add_jacket`](#fn-polish-add_jacket), [`polish.remove_jacket`](#fn-polish-remove_jacket) |
 | key | [`ui.send_key`](#fn-ui-send_key) |
@@ -5913,6 +8449,7 @@ if res is not None:
 | lines | [`text.lines`](#fn-text-lines) |
 | lint | [`check.run`](#fn-check-run) |
 | list | [`dialog.choose`](#fn-dialog-choose) |
+| load | [`html.load`](#fn-html-load), [`toc.load`](#fn-toc-load) |
 | log | [`app.log`](#fn-app-log) |
 | Main | [`native.gui`](#fn-native-gui) |
 | manifest | [`book.files`](#fn-book-files) |
@@ -5925,6 +8462,9 @@ if res is not None:
 | mi | [`native.metadata`](#fn-native-metadata) |
 | mime | [`files.mime_type`](#fn-files-mime_type) |
 | modified | [`editor.modified`](#fn-editor-modified) |
+| move | [`toc.move`](#fn-toc-move) |
+| move_down | [`toc.move_down`](#fn-toc-move_down) |
+| move_up | [`toc.move_up`](#fn-toc-move_up) |
 | NAV | [`toc.read`](#fn-toc-read) |
 | NCX | [`toc.read`](#fn-toc-read) |
 | normalize | [`text.normalize_space`](#fn-text-normalize_space) |
@@ -5932,13 +8472,17 @@ if res is not None:
 | open | [`editor.open`](#fn-editor-open) |
 | opf | [`book.opf_name`](#fn-book-opf_name) |
 | order | [`dialog.reorder`](#fn-dialog-reorder) |
+| outdent | [`toc.outdent`](#fn-toc-outdent) |
 | package | [`book.opf_name`](#fn-book-opf_name) |
+| parent | [`html.parent`](#fn-html-parent) |
 | paste | [`editor.paste`](#fn-editor-paste) |
-| path | [`book.path`](#fn-book-path) |
+| path | [`book.path`](#fn-book-path), [`toc.get`](#fn-toc-get) |
 | pick | [`inspect.pick`](#fn-inspect-pick) |
 | pick_dir | [`dialog.pick_dir`](#fn-dialog-pick_dir) |
 | pick_file | [`dialog.pick_file`](#fn-dialog-pick_file) |
 | pick_files | [`dialog.pick_files`](#fn-dialog-pick_files) |
+| prepend | [`html.prepend`](#fn-html-prepend) |
+| prepend_html | [`html.prepend_html`](#fn-html-prepend_html) |
 | pretty | [`native.import_module`](#fn-native-import_module) |
 | preview | [`preview.auto_reload`](#fn-preview-auto_reload) |
 | process_events | [`ui.process_events`](#fn-ui-process_events) |
@@ -5948,25 +8492,31 @@ if res is not None:
 | read | [`files.read`](#fn-files-read) |
 | redo | [`book.redo`](#fn-book-redo), [`editor.redo`](#fn-editor-redo) |
 | refresh | [`preview.refresh`](#fn-preview-refresh) |
-| remove | [`polish.remove_soft_hyphens`](#fn-polish-remove_soft_hyphens) |
+| remove | [`html.remove`](#fn-html-remove), [`polish.remove_soft_hyphens`](#fn-polish-remove_soft_hyphens), [`toc.delete`](#fn-toc-delete) |
+| remove_attr | [`html.remove_attr`](#fn-html-remove_attr) |
+| remove_class | [`html.remove_class`](#fn-html-remove_class) |
 | remove_unused_css | [`polish.remove_unused_css`](#fn-polish-remove_unused_css) |
 | rename | [`files.rename`](#fn-files-rename) |
 | reorder | [`book.reorder_spine`](#fn-book-reorder_spine), [`dialog.reorder`](#fn-dialog-reorder) |
-| replace | [`text.replace`](#fn-text-replace) |
+| replace | [`html.replace`](#fn-html-replace), [`text.replace`](#fn-text-replace) |
 | rewind | [`book.rewind`](#fn-book-rewind) |
 | samples | [`app.samples`](#fn-app-samples) |
-| save | [`book.save`](#fn-book-save) |
+| save | [`book.save`](#fn-book-save), [`html.save`](#fn-html-save), [`toc.save`](#fn-toc-save) |
 | save_file | [`dialog.save_file`](#fn-dialog-save_file) |
 | script | [`text.strip_scripts`](#fn-text-strip_scripts) |
-| select | [`editor.select`](#fn-editor-select) |
+| select | [`editor.select_area_offset`](#fn-editor-select_area_offset), [`html.select`](#fn-html-select) |
 | select_all | [`editor.select_all`](#fn-editor-select_all) |
+| select_cursor_offset | [`editor.select_cursor_offset`](#fn-editor-select_cursor_offset) |
+| select_one | [`html.select_one`](#fn-html-select_one) |
 | selection | [`editor.selection`](#fn-editor-selection) |
 | selector | [`ui.find`](#fn-ui-find) |
 | send_key | [`inspect.send_key`](#fn-inspect-send_key), [`ui.send_key`](#fn-ui-send_key) |
-| set | [`editor.set_text`](#fn-editor-set_text) |
+| set | [`editor.set_text`](#fn-editor-set_text), [`html.set`](#fn-html-set), [`toc.set`](#fn-toc-set) |
 | set_checked | [`inspect.set_checked`](#fn-inspect-set_checked), [`ui.set_checked`](#fn-ui-set_checked) |
-| set_text | [`inspect.set_text`](#fn-inspect-set_text), [`ui.set_text`](#fn-ui-set_text) |
+| set_html | [`html.set_html`](#fn-html-set_html) |
+| set_text | [`html.set_text`](#fn-html-set_text), [`inspect.set_text`](#fn-inspect-set_text), [`ui.set_text`](#fn-ui-set_text) |
 | show | [`check.show`](#fn-check-show), [`preview.show`](#fn-preview-show) |
+| siblings | [`html.siblings`](#fn-html-siblings) |
 | sid | [`native.action`](#fn-native-action), [`ui.actions`](#fn-ui-actions) |
 | size | [`files.size`](#fn-files-size) |
 | sleep | [`app.sleep`](#fn-app-sleep) |
@@ -5981,91 +8531,121 @@ if res is not None:
 | subset | [`polish.subset_fonts`](#fn-polish-subset_fonts) |
 | tabs | [`editor.list`](#fn-editor-list) |
 | tag | [`editor.insert_tag`](#fn-editor-insert_tag) |
-| text | [`editor.text`](#fn-editor-text), [`toc.text`](#fn-toc-text) |
+| text | [`editor.text`](#fn-editor-text), [`html.text`](#fn-html-text), [`html.text_node`](#fn-html-text_node), [`toc.text`](#fn-toc-text) |
 | text_area | [`dialog.text_area`](#fn-dialog-text_area) |
 | text_input | [`dialog.text_input`](#fn-dialog-text_input) |
 | textarea | [`dialog.text_area`](#fn-dialog-text_area) |
 | title | [`book.set_title`](#fn-book-set_title) |
+| to_dict | [`html.to_dict`](#fn-html-to_dict) |
 | toc | [`native.import_module`](#fn-native-import_module), [`toc.read`](#fn-toc-read) |
+| treedata | [`html.treedata_info`](#fn-html-treedata_info) |
 | trigger | [`inspect.trigger`](#fn-inspect-trigger), [`ui.trigger`](#fn-ui-trigger) |
 | type_text | [`inspect.type_text`](#fn-inspect-type_text), [`ui.type_text`](#fn-ui-type_text) |
 | undo | [`book.undo`](#fn-book-undo), [`editor.undo`](#fn-editor-undo) |
 | unescape | [`text.unescape`](#fn-text-unescape) |
+| unwrap | [`html.unwrap`](#fn-html-unwrap) |
 | upgrade | [`polish.upgrade_book`](#fn-polish-upgrade_book) |
 | version | [`app.version`](#fn-app-version), [`native.version`](#fn-native-version) |
 | wait | [`book.wait_saved`](#fn-book-wait_saved) |
-| wrap | [`editor.wrap`](#fn-editor-wrap) |
+| walk | [`html.walk`](#fn-html-walk) |
+| wrap | [`editor.wrap`](#fn-editor-wrap), [`html.wrap`](#fn-html-wrap) |
 | write | [`files.write`](#fn-files-write) |
+| xpart | [`html.xpath`](#fn-html-xpath) |
+| xpath | [`html.xpath`](#fn-html-xpath) |
+| 上移 | [`toc.move_up`](#fn-toc-move_up) |
+| 上级 | [`html.ancestors`](#fn-html-ancestors), [`html.parent`](#fn-html-parent) |
+| 下移 | [`toc.move_down`](#fn-toc-move_down) |
 | 中文 | [`text.count_cjk`](#fn-text-count_cjk), [`text.extract_cjk`](#fn-text-extract_cjk) |
 | 中文引号 | [`polish.smarten_punctuation`](#fn-polish-smarten_punctuation) |
 | 主窗口 | [`native.gui`](#fn-native-gui) |
 | 书名 | [`book.set_title`](#fn-book-set_title) |
 | 事件 | [`ui.process_events`](#fn-ui-process_events) |
 | 二进制 | [`files.read_bytes`](#fn-files-read_bytes) |
-| 位置 | [`editor.cursor`](#fn-editor-cursor) |
+| 位置 | [`editor.cursor_line_col`](#fn-editor-cursor_line_col), [`editor.cursor_position`](#fn-editor-cursor_position), [`html.insert`](#fn-html-insert) |
 | 作者 | [`book.info`](#fn-book-info), [`book.metadata`](#fn-book-metadata), [`book.set_authors`](#fn-book-set_authors) |
-| 保存 | [`book.save`](#fn-book-save), [`book.wait_saved`](#fn-book-wait_saved), [`dialog.save_file`](#fn-dialog-save_file), [`files.write`](#fn-files-write) |
+| 保存 | [`book.save`](#fn-book-save), [`book.wait_saved`](#fn-book-wait_saved), [`dialog.save_file`](#fn-dialog-save_file), [`files.write`](#fn-files-write), [`toc.save`](#fn-toc-save) |
 | 保存状态 | [`book.is_modified`](#fn-book-is_modified) |
 | 信息 | [`app.info`](#fn-app-info), [`book.info`](#fn-book-info) |
 | 修复 | [`check.fix`](#fn-check-fix) |
-| 修改 | [`book.is_modified`](#fn-book-is_modified), [`editor.modified`](#fn-editor-modified), [`files.write`](#fn-files-write) |
+| 修改 | [`book.is_modified`](#fn-book-is_modified), [`editor.modified`](#fn-editor-modified), [`files.write`](#fn-files-write), [`html.set`](#fn-html-set), [`toc.set`](#fn-toc-set) |
 | 修正 | [`check.fix`](#fn-check-fix) |
+| 偏移 | [`editor.goto_offset`](#fn-editor-goto_offset) |
 | 元数据 | [`book.info`](#fn-book-info), [`book.metadata`](#fn-book-metadata), [`native.metadata`](#fn-native-metadata) |
-| 元素 | [`inspect.pick`](#fn-inspect-pick) |
-| 光标 | [`editor.cursor`](#fn-editor-cursor), [`editor.insert`](#fn-editor-insert) |
+| 元素 | [`html.create`](#fn-html-create), [`html.elements`](#fn-html-elements), [`html.find`](#fn-html-find), [`html.find_all`](#fn-html-find_all), [`inspect.pick`](#fn-inspect-pick) |
+| 兄弟 | [`html.siblings`](#fn-html-siblings) |
+| 光标 | [`editor.cursor_line_col`](#fn-editor-cursor_line_col), [`editor.cursor_position`](#fn-editor-cursor_position), [`editor.insert`](#fn-editor-insert) |
 | 全选 | [`editor.select_all`](#fn-editor-select_all) |
-| 全部 | [`ui.find_all`](#fn-ui-find_all) |
+| 全部 | [`html.attrs`](#fn-html-attrs), [`ui.find_all`](#fn-ui-find_all) |
 | 关闭 | [`editor.close`](#fn-editor-close) |
 | 内容 | [`editor.text`](#fn-editor-text), [`files.read`](#fn-files-read) |
 | 内嵌 | [`toc.insert_inline`](#fn-toc-insert_inline) |
+| 内部 | [`html.inner_html`](#fn-html-inner_html), [`html.set_html`](#fn-html-set_html) |
 | 写入 | [`book.save`](#fn-book-save), [`files.write`](#fn-files-write) |
+| 写回 | [`toc.save`](#fn-toc-save) |
 | 函数 | [`native.call`](#fn-native-call) |
 | 函数库 | [`app.help`](#fn-app-help) |
 | 分屏 | [`preview.split_mode`](#fn-preview-split_mode) |
 | 列举 | [`ui.buttons`](#fn-ui-buttons), [`ui.inputs`](#fn-ui-inputs) |
-| 列表 | [`dialog.choose`](#fn-dialog-choose), [`editor.list`](#fn-editor-list), [`ui.actions`](#fn-ui-actions), [`ui.buttons`](#fn-ui-buttons), [`ui.inputs`](#fn-ui-inputs) |
-| 删除 | [`files.delete`](#fn-files-delete), [`polish.remove_jacket`](#fn-polish-remove_jacket) |
+| 列表 | [`dialog.choose`](#fn-dialog-choose), [`editor.list`](#fn-editor-list), [`html.find_all`](#fn-html-find_all), [`ui.actions`](#fn-ui-actions), [`ui.buttons`](#fn-ui-buttons), [`ui.inputs`](#fn-ui-inputs) |
+| 创建 | [`html.comment`](#fn-html-comment), [`html.create`](#fn-html-create), [`html.text_node`](#fn-html-text_node) |
+| 删除 | [`files.delete`](#fn-files-delete), [`html.remove`](#fn-html-remove), [`html.remove_attr`](#fn-html-remove_attr), [`polish.remove_jacket`](#fn-polish-remove_jacket), [`toc.delete`](#fn-toc-delete) |
+| 判断 | [`html.has_attr`](#fn-html-has_attr) |
 | 刷新 | [`preview.refresh`](#fn-preview-refresh), [`ui.process_events`](#fn-ui-process_events) |
+| 前置 | [`html.prepend`](#fn-html-prepend), [`html.prepend_html`](#fn-html-prepend_html) |
 | 剪切 | [`editor.cut`](#fn-editor-cut) |
 | 副本 | [`files.copy`](#fn-files-copy) |
 | 加粗 | [`editor.format`](#fn-editor-format) |
 | 动作 | [`inspect.trigger`](#fn-inspect-trigger), [`native.action`](#fn-native-action), [`ui.actions`](#fn-ui-actions), [`ui.click`](#fn-ui-click), [`ui.trigger`](#fn-ui-trigger) |
 | 勾选 | [`dialog.checklist`](#fn-dialog-checklist), [`inspect.set_checked`](#fn-inspect-set_checked), [`ui.set_checked`](#fn-ui-set_checked) |
-| 包裹 | [`editor.wrap`](#fn-editor-wrap) |
+| 包裹 | [`editor.wrap`](#fn-editor-wrap), [`html.wrap`](#fn-html-wrap) |
 | 匹配 | [`text.find_all`](#fn-text-find_all) |
-| 升级 | [`polish.upgrade_book`](#fn-polish-upgrade_book) |
+| 升级 | [`polish.upgrade_book`](#fn-polish-upgrade_book), [`toc.outdent`](#fn-toc-outdent) |
 | 单选 | [`dialog.choose`](#fn-dialog-choose), [`dialog.pick_file`](#fn-dialog-pick_file) |
+| 单项 | [`toc.get`](#fn-toc-get) |
 | 压缩 | [`polish.compress_images`](#fn-polish-compress_images), [`text.normalize_space`](#fn-text-normalize_space) |
 | 原生 | [`native.action`](#fn-native-action), [`native.boss`](#fn-native-boss), [`native.call`](#fn-native-call), [`native.container`](#fn-native-container), [`native.describe`](#fn-native-describe), [`native.editors`](#fn-native-editors), [`native.gui`](#fn-native-gui), [`native.import_module`](#fn-native-import_module), [`native.metadata`](#fn-native-metadata) |
 | 原生API | [`native.boss`](#fn-native-boss) |
 | 去标签 | [`text.strip_tags`](#fn-text-strip_tags) |
 | 去除 | [`text.strip_scripts`](#fn-text-strip_scripts) |
+| 去除包裹 | [`html.unwrap`](#fn-html-unwrap) |
 | 反转义 | [`text.unescape`](#fn-text-unescape) |
+| 取消缩进 | [`toc.outdent`](#fn-toc-outdent) |
 | 另存为 | [`dialog.save_file`](#fn-dialog-save_file) |
 | 同步 | [`editor.commit`](#fn-editor-commit), [`editor.modified`](#fn-editor-modified) |
+| 同级 | [`html.siblings`](#fn-html-siblings) |
+| 后代 | [`html.descendants`](#fn-html-descendants) |
 | 回退 | [`book.checkpoint`](#fn-book-checkpoint), [`book.rewind`](#fn-book-rewind) |
 | 图片 | [`files.read_bytes`](#fn-files-read_bytes), [`polish.compress_images`](#fn-polish-compress_images) |
-| 复制 | [`editor.copy`](#fn-editor-copy), [`files.copy`](#fn-files-copy) |
+| 复制 | [`editor.copy`](#fn-editor-copy), [`files.copy`](#fn-files-copy), [`html.clone`](#fn-html-clone) |
 | 复选框 | [`dialog.checklist`](#fn-dialog-checklist), [`inspect.set_checked`](#fn-inspect-set_checked), [`ui.set_checked`](#fn-ui-set_checked) |
+| 外层 | [`html.wrap`](#fn-html-wrap) |
 | 多字段 | [`dialog.form`](#fn-dialog-form) |
 | 多行 | [`dialog.text_area`](#fn-dialog-text_area) |
 | 多选 | [`dialog.checklist`](#fn-dialog-checklist), [`dialog.choose`](#fn-dialog-choose), [`dialog.pick_files`](#fn-dialog-pick_files) |
 | 大小 | [`files.size`](#fn-files-size) |
 | 大小写 | [`editor.change_case`](#fn-editor-change_case) |
+| 子节点 | [`html.append`](#fn-html-append), [`html.children`](#fn-html-children), [`html.clear`](#fn-html-clear), [`html.insert`](#fn-html-insert), [`html.prepend`](#fn-html-prepend) |
 | 子集 | [`polish.subset_fonts`](#fn-polish-subset_fonts) |
+| 子项 | [`toc.indent`](#fn-toc-indent) |
 | 字体 | [`polish.embed_fonts`](#fn-polish-embed_fonts), [`polish.subset_fonts`](#fn-polish-subset_fonts) |
+| 字典 | [`html.attrs`](#fn-html-attrs), [`html.to_dict`](#fn-html-to_dict) |
 | 字数 | [`text.count`](#fn-text-count), [`text.count_cjk`](#fn-text-count_cjk) |
+| 字符串 | [`html.save`](#fn-html-save) |
 | 存在 | [`book.exists`](#fn-book-exists), [`files.exists`](#fn-files-exists) |
 | 存档 | [`book.checkpoint`](#fn-book-checkpoint) |
-| 定位 | [`editor.goto`](#fn-editor-goto) |
+| 定位 | [`editor.goto_line_col`](#fn-editor-goto_line_col), [`editor.goto_offset`](#fn-editor-goto_offset), [`toc.find`](#fn-toc-find) |
 | 审查 | [`inspect.click`](#fn-inspect-click), [`inspect.pick`](#fn-inspect-pick) |
-| 容器 | [`native.container`](#fn-native-container) |
+| 容器 | [`html.wrap`](#fn-html-wrap), [`native.container`](#fn-native-container) |
 | 对话框 | [`dialog.checklist`](#fn-dialog-checklist), [`dialog.choose`](#fn-dialog-choose), [`dialog.confirm`](#fn-dialog-confirm), [`dialog.form`](#fn-dialog-form), [`dialog.message`](#fn-dialog-message), [`dialog.number_input`](#fn-dialog-number_input), [`dialog.pick_dir`](#fn-dialog-pick_dir), [`dialog.pick_file`](#fn-dialog-pick_file), [`dialog.pick_files`](#fn-dialog-pick_files), [`dialog.save_file`](#fn-dialog-save_file), [`dialog.text_area`](#fn-dialog-text_area), [`dialog.text_input`](#fn-dialog-text_input), [`ui.dialogs`](#fn-ui-dialogs) |
 | 导入 | [`native.import_module`](#fn-native-import_module) |
 | 导出 | [`dialog.save_file`](#fn-dialog-save_file) |
 | 小数 | [`dialog.number_input`](#fn-dialog-number_input) |
+| 层级 | [`toc.indent`](#fn-toc-indent), [`toc.outdent`](#fn-toc-outdent) |
+| 展开 | [`html.unwrap`](#fn-html-unwrap) |
+| 属性 | [`html.attrs`](#fn-html-attrs), [`html.get`](#fn-html-get), [`html.has_attr`](#fn-html-has_attr), [`html.remove_attr`](#fn-html-remove_attr), [`html.set`](#fn-html-set) |
 | 嵌入 | [`polish.embed_fonts`](#fn-polish-embed_fonts) |
 | 帮助 | [`app.help`](#fn-app-help), [`native.describe`](#fn-native-describe), [`polish.help`](#fn-polish-help) |
+| 序列化 | [`html.save`](#fn-html-save) |
 | 延时 | [`app.sleep`](#fn-app-sleep) |
 | 当前 | [`editor.current`](#fn-editor-current) |
 | 当前书籍 | [`native.container`](#fn-native-container) |
@@ -6074,21 +8654,24 @@ if res is not None:
 | 扁平 | [`toc.flat`](#fn-toc-flat) |
 | 打印 | [`app.log`](#fn-app-log) |
 | 打开 | [`app.open_ide`](#fn-app-open_ide), [`editor.list`](#fn-editor-list), [`editor.open`](#fn-editor-open) |
+| 批量 | [`toc.load`](#fn-toc-load) |
 | 拖拽 | [`dialog.reorder`](#fn-dialog-reorder) |
+| 拷贝 | [`html.clone`](#fn-html-clone) |
 | 拾取 | [`inspect.pick`](#fn-inspect-pick) |
+| 指向 | [`toc.set`](#fn-toc-set) |
 | 按钮 | [`ui.buttons`](#fn-ui-buttons), [`ui.click`](#fn-ui-click) |
 | 按键 | [`inspect.send_key`](#fn-inspect-send_key), [`ui.send_key`](#fn-ui-send_key) |
-| 排序 | [`dialog.reorder`](#fn-dialog-reorder), [`editor.sort_css`](#fn-editor-sort_css) |
+| 排序 | [`dialog.reorder`](#fn-dialog-reorder), [`editor.sort_css`](#fn-editor-sort_css), [`toc.move_down`](#fn-toc-move_down), [`toc.move_up`](#fn-toc-move_up) |
 | 排版 | [`polish.smarten_punctuation`](#fn-polish-smarten_punctuation) |
 | 控件 | [`ui.find`](#fn-ui-find) |
 | 控制器 | [`native.boss`](#fn-native-boss) |
 | 描述 | [`inspect.describe`](#fn-inspect-describe) |
-| 提交 | [`editor.commit`](#fn-editor-commit) |
+| 提交 | [`editor.commit`](#fn-editor-commit), [`toc.save`](#fn-toc-save) |
 | 提取 | [`text.extract_cjk`](#fn-text-extract_cjk) |
 | 提示 | [`dialog.message`](#fn-dialog-message) |
 | 提问 | [`dialog.confirm`](#fn-dialog-confirm) |
-| 插入 | [`editor.insert`](#fn-editor-insert), [`editor.insert_tag`](#fn-editor-insert_tag) |
-| 搜索 | [`editor.find`](#fn-editor-find), [`text.find_all`](#fn-text-find_all) |
+| 插入 | [`editor.insert`](#fn-editor-insert), [`editor.insert_tag`](#fn-editor-insert_tag), [`html.append`](#fn-html-append), [`html.insert`](#fn-html-insert), [`html.prepend`](#fn-html-prepend), [`toc.add`](#fn-toc-add) |
+| 搜索 | [`editor.find`](#fn-editor-find), [`html.find`](#fn-html-find), [`html.find_all`](#fn-html-find_all), [`html.select`](#fn-html-select), [`html.xpath`](#fn-html-xpath), [`text.find_all`](#fn-text-find_all), [`toc.find`](#fn-toc-find) |
 | 撤销 | [`book.undo`](#fn-book-undo), [`editor.undo`](#fn-editor-undo) |
 | 改名 | [`files.rename`](#fn-files-rename) |
 | 教程 | [`app.samples`](#fn-app-samples) |
@@ -6099,98 +8682,126 @@ if res is not None:
 | 文件名 | [`editor.current`](#fn-editor-current) |
 | 文件夹 | [`dialog.pick_dir`](#fn-dialog-pick_dir) |
 | 文件选择 | [`dialog.pick_file`](#fn-dialog-pick_file), [`dialog.pick_files`](#fn-dialog-pick_files) |
-| 文本 | [`editor.set_text`](#fn-editor-set_text), [`editor.text`](#fn-editor-text), [`toc.text`](#fn-toc-text) |
+| 文本 | [`editor.set_text`](#fn-editor-set_text), [`editor.text`](#fn-editor-text), [`html.append_text`](#fn-html-append_text), [`html.set_text`](#fn-html-set_text), [`html.text`](#fn-html-text), [`html.text_node`](#fn-html-text_node), [`toc.text`](#fn-toc-text) |
 | 文本区 | [`dialog.text_area`](#fn-dialog-text_area) |
 | 文本域 | [`dialog.text_area`](#fn-dialog-text_area) |
 | 文本框 | [`dialog.text_input`](#fn-dialog-text_input), [`ui.set_text`](#fn-ui-set_text) |
+| 文档 | [`html.treedata_info`](#fn-html-treedata_info) |
 | 斜体 | [`editor.format`](#fn-editor-format) |
-| 新建 | [`files.add`](#fn-files-add) |
+| 新增 | [`toc.add`](#fn-toc-add) |
+| 新建 | [`files.add`](#fn-files-add), [`html.create`](#fn-html-create) |
 | 方法 | [`native.call`](#fn-native-call) |
 | 日志 | [`app.log`](#fn-app-log) |
 | 映射 | [`native.editors`](#fn-native-editors) |
 | 显示 | [`check.show`](#fn-check-show), [`preview.show`](#fn-preview-show) |
-| 替换 | [`editor.set_text`](#fn-editor-set_text), [`text.replace`](#fn-text-replace) |
+| 更新 | [`toc.set`](#fn-toc-set) |
+| 替换 | [`editor.set_text`](#fn-editor-set_text), [`html.replace`](#fn-html-replace), [`html.set_html`](#fn-html-set_html), [`html.set_text`](#fn-html-set_text), [`text.replace`](#fn-text-replace) |
 | 未使用 | [`polish.remove_unused_css`](#fn-polish-remove_unused_css) |
-| 查找 | [`editor.find`](#fn-editor-find), [`preview.find`](#fn-preview-find), [`text.find_all`](#fn-text-find_all), [`ui.find`](#fn-ui-find), [`ui.find_all`](#fn-ui-find_all) |
-| 查看 | [`inspect.describe`](#fn-inspect-describe) |
+| 查找 | [`editor.find`](#fn-editor-find), [`html.find`](#fn-html-find), [`html.find_all`](#fn-html-find_all), [`preview.find`](#fn-preview-find), [`text.find_all`](#fn-text-find_all), [`toc.find`](#fn-toc-find), [`ui.find`](#fn-ui-find), [`ui.find_all`](#fn-ui-find_all) |
+| 查看 | [`html.to_dict`](#fn-html-to_dict), [`inspect.describe`](#fn-inspect-describe) |
+| 查询 | [`html.select`](#fn-html-select), [`html.xpath`](#fn-html-xpath) |
 | 标点 | [`polish.smarten_punctuation`](#fn-polish-smarten_punctuation) |
 | 标签 | [`book.metadata`](#fn-book-metadata), [`editor.insert_tag`](#fn-editor-insert_tag), [`editor.wrap`](#fn-editor-wrap) |
 | 标签页 | [`editor.open`](#fn-editor-open) |
 | 标题 | [`book.info`](#fn-book-info), [`book.set_title`](#fn-book-set_title) |
+| 树 | [`html.load`](#fn-html-load), [`html.treedata_info`](#fn-html-treedata_info) |
 | 格式 | [`editor.format`](#fn-editor-format) |
 | 检查 | [`check.run`](#fn-check-run), [`check.show`](#fn-check-show) |
 | 检查点 | [`book.checkpoint`](#fn-book-checkpoint) |
 | 模块 | [`native.import_module`](#fn-native-import_module) |
 | 模拟输入 | [`inspect.type_text`](#fn-inspect-type_text), [`ui.type_text`](#fn-ui-type_text) |
-| 注释 | [`editor.smart_comment`](#fn-editor-smart_comment) |
+| 注释 | [`editor.smart_comment`](#fn-editor-smart_comment), [`html.comment`](#fn-html-comment) |
 | 消息 | [`dialog.message`](#fn-dialog-message), [`ui.status`](#fn-ui-status) |
-| 添加 | [`files.add`](#fn-files-add) |
+| 深拷贝 | [`html.clone`](#fn-html-clone) |
+| 添加 | [`files.add`](#fn-files-add), [`html.add_class`](#fn-html-add_class), [`html.append`](#fn-html-append), [`toc.add`](#fn-toc-add) |
 | 清单 | [`book.files`](#fn-book-files) |
 | 清理 | [`polish.remove_unused_css`](#fn-polish-remove_unused_css) |
+| 清空 | [`html.clear`](#fn-html-clear) |
 | 点击 | [`inspect.click`](#fn-inspect-click), [`ui.click`](#fn-ui-click) |
 | 焦点 | [`editor.focus`](#fn-editor-focus), [`inspect.focus`](#fn-inspect-focus), [`ui.focus`](#fn-ui-focus) |
+| 父级 | [`toc.outdent`](#fn-toc-outdent) |
+| 父节点 | [`html.parent`](#fn-html-parent) |
+| 片段 | [`html.append_html`](#fn-html-append_html), [`html.fragment`](#fn-html-fragment), [`html.prepend_html`](#fn-html-prepend_html) |
 | 版本 | [`app.info`](#fn-app-info), [`app.version`](#fn-app-version), [`native.version`](#fn-native-version) |
 | 状态栏 | [`ui.status`](#fn-ui-status) |
 | 环境 | [`app.info`](#fn-app-info), [`native.version`](#fn-native-version) |
 | 生成 | [`toc.insert_inline`](#fn-toc-insert_inline) |
-| 目录 | [`book.chapters`](#fn-book-chapters), [`dialog.pick_dir`](#fn-dialog-pick_dir), [`toc.flat`](#fn-toc-flat), [`toc.insert_inline`](#fn-toc-insert_inline), [`toc.read`](#fn-toc-read), [`toc.text`](#fn-toc-text) |
+| 目录 | [`book.chapters`](#fn-book-chapters), [`dialog.pick_dir`](#fn-dialog-pick_dir), [`toc.add`](#fn-toc-add), [`toc.delete`](#fn-toc-delete), [`toc.find`](#fn-toc-find), [`toc.flat`](#fn-toc-flat), [`toc.get`](#fn-toc-get), [`toc.indent`](#fn-toc-indent), [`toc.insert_inline`](#fn-toc-insert_inline), [`toc.load`](#fn-toc-load), [`toc.move`](#fn-toc-move), [`toc.move_down`](#fn-toc-move_down), [`toc.move_up`](#fn-toc-move_up), [`toc.outdent`](#fn-toc-outdent), [`toc.read`](#fn-toc-read), [`toc.save`](#fn-toc-save), [`toc.set`](#fn-toc-set), [`toc.text`](#fn-toc-text) |
+| 直接子级 | [`html.children`](#fn-html-children) |
 | 确认 | [`dialog.confirm`](#fn-dialog-confirm) |
 | 确认框 | [`dialog.confirm`](#fn-dialog-confirm) |
 | 示例 | [`app.samples`](#fn-app-samples) |
-| 移除 | [`files.delete`](#fn-files-delete) |
+| 祖先 | [`html.ancestors`](#fn-html-ancestors) |
+| 移动 | [`toc.move`](#fn-toc-move), [`toc.move_down`](#fn-toc-move_down), [`toc.move_up`](#fn-toc-move_up) |
+| 移除 | [`files.delete`](#fn-files-delete), [`html.remove`](#fn-html-remove), [`html.remove_class`](#fn-html-remove_class), [`toc.delete`](#fn-toc-delete) |
 | 空白 | [`text.normalize_space`](#fn-text-normalize_space) |
 | 窗口 | [`app.open_ide`](#fn-app-open_ide), [`native.gui`](#fn-native-gui), [`ui.dialogs`](#fn-ui-dialogs) |
 | 章节 | [`book.chapters`](#fn-book-chapters), [`book.reorder_spine`](#fn-book-reorder_spine) |
+| 第一个 | [`html.select_one`](#fn-html-select_one) |
 | 等待 | [`app.sleep`](#fn-app-sleep), [`book.wait_saved`](#fn-book-wait_saved) |
 | 筛选 | [`text.lines`](#fn-text-lines) |
 | 简介 | [`polish.add_jacket`](#fn-polish-add_jacket), [`polish.remove_jacket`](#fn-polish-remove_jacket) |
+| 类 | [`html.classes`](#fn-html-classes) |
 | 类型 | [`files.mime_type`](#fn-files-mime_type) |
 | 粘贴 | [`editor.paste`](#fn-editor-paste) |
-| 纯文本 | [`text.strip_tags`](#fn-text-strip_tags) |
+| 纯文本 | [`html.append_text`](#fn-html-append_text), [`html.text`](#fn-html-text), [`text.strip_tags`](#fn-text-strip_tags) |
+| 组合 | [`toc.load`](#fn-toc-load) |
+| 结构 | [`html.treedata_info`](#fn-html-treedata_info) |
 | 统计 | [`text.count`](#fn-text-count) |
+| 编辑 | [`toc.load`](#fn-toc-load) |
 | 编辑器 | [`native.editors`](#fn-native-editors) |
+| 缩进 | [`toc.indent`](#fn-toc-indent) |
 | 聚焦 | [`editor.focus`](#fn-editor-focus) |
 | 自动 | [`check.fix`](#fn-check-fix) |
 | 自动刷新 | [`preview.auto_reload`](#fn-preview-auto_reload) |
-| 范围 | [`editor.select`](#fn-editor-select) |
+| 节点 | [`html.fragment`](#fn-html-fragment), [`html.remove`](#fn-html-remove), [`html.replace`](#fn-html-replace), [`html.text_node`](#fn-html-text_node), [`html.walk`](#fn-html-walk) |
+| 范围 | [`editor.select_area_offset`](#fn-editor-select_area_offset), [`editor.select_cursor_offset`](#fn-editor-select_cursor_offset) |
 | 菜单 | [`ui.actions`](#fn-ui-actions), [`ui.trigger`](#fn-ui-trigger) |
 | 行 | [`text.lines`](#fn-text-lines) |
-| 行号 | [`editor.goto`](#fn-editor-goto) |
+| 行号 | [`editor.goto_line_col`](#fn-editor-goto_line_col) |
 | 表单 | [`dialog.form`](#fn-dialog-form) |
+| 表达式 | [`html.xpath`](#fn-html-xpath) |
+| 解析 | [`html.fragment`](#fn-html-fragment), [`html.load`](#fn-html-load) |
 | 触发 | [`inspect.trigger`](#fn-inspect-trigger), [`ui.click`](#fn-ui-click) |
 | 警告 | [`dialog.message`](#fn-dialog-message) |
-| 设置 | [`editor.set_text`](#fn-editor-set_text) |
+| 设置 | [`editor.set_text`](#fn-editor-set_text), [`html.set`](#fn-html-set), [`html.set_html`](#fn-html-set_html), [`html.set_text`](#fn-html-set_text) |
 | 设置文本 | [`inspect.set_text`](#fn-inspect-set_text) |
 | 详情 | [`inspect.describe`](#fn-inspect-describe) |
-| 说明 | [`polish.help`](#fn-polish-help) |
+| 说明 | [`html.treedata_info`](#fn-html-treedata_info), [`polish.help`](#fn-polish-help) |
 | 说明页 | [`polish.add_jacket`](#fn-polish-add_jacket) |
-| 读取 | [`editor.text`](#fn-editor-text), [`files.read`](#fn-files-read), [`files.read_bytes`](#fn-files-read_bytes) |
+| 读取 | [`editor.text`](#fn-editor-text), [`files.read`](#fn-files-read), [`files.read_bytes`](#fn-files-read_bytes), [`html.elements`](#fn-html-elements), [`html.get`](#fn-html-get), [`html.inner_html`](#fn-html-inner_html), [`html.text`](#fn-html-text), [`toc.get`](#fn-toc-get) |
 | 调整顺序 | [`dialog.reorder`](#fn-dialog-reorder) |
 | 调用 | [`native.call`](#fn-native-call) |
+| 调试 | [`html.to_dict`](#fn-html-to_dict) |
+| 跨层级 | [`toc.move`](#fn-toc-move) |
 | 路径 | [`book.path`](#fn-book-path), [`files.abspath`](#fn-files-abspath) |
-| 跳转 | [`editor.goto`](#fn-editor-goto), [`preview.anchor`](#fn-preview-anchor) |
+| 跳转 | [`editor.goto_line_col`](#fn-editor-goto_line_col), [`editor.goto_offset`](#fn-editor-goto_offset), [`preview.anchor`](#fn-preview-anchor) |
 | 转义 | [`text.escape`](#fn-text-escape) |
 | 转换 | [`editor.change_case`](#fn-editor-change_case) |
 | 软连字符 | [`polish.add_soft_hyphens`](#fn-polish-add_soft_hyphens), [`polish.remove_soft_hyphens`](#fn-polish-remove_soft_hyphens) |
 | 输入 | [`dialog.form`](#fn-dialog-form), [`dialog.text_input`](#fn-dialog-text_input), [`inspect.set_text`](#fn-inspect-set_text), [`ui.set_text`](#fn-ui-set_text) |
 | 输入框 | [`dialog.text_input`](#fn-dialog-text_input), [`ui.inputs`](#fn-ui-inputs) |
-| 输出 | [`app.log`](#fn-app-log) |
+| 输出 | [`app.log`](#fn-app-log), [`html.save`](#fn-html-save) |
 | 过滤 | [`text.lines`](#fn-text-lines) |
+| 追加 | [`html.append`](#fn-html-append), [`html.append_html`](#fn-html-append_html), [`html.append_text`](#fn-html-append_text) |
 | 选中 | [`editor.selection`](#fn-editor-selection) |
-| 选区 | [`editor.select`](#fn-editor-select), [`editor.selection`](#fn-editor-selection) |
+| 选区 | [`editor.select_area_offset`](#fn-editor-select_area_offset), [`editor.select_cursor_offset`](#fn-editor-select_cursor_offset), [`editor.selection`](#fn-editor-selection) |
 | 选择 | [`dialog.choose`](#fn-dialog-choose) |
-| 选择器 | [`inspect.pick`](#fn-inspect-pick), [`ui.find`](#fn-ui-find) |
+| 选择器 | [`html.find`](#fn-html-find), [`html.find_all`](#fn-html-find_all), [`html.select`](#fn-html-select), [`html.select_one`](#fn-html-select_one), [`inspect.pick`](#fn-inspect-pick), [`ui.find`](#fn-ui-find) |
 | 选择目录 | [`dialog.pick_dir`](#fn-dialog-pick_dir) |
 | 速查 | [`app.help`](#fn-app-help) |
+| 遍历 | [`html.ancestors`](#fn-html-ancestors), [`html.descendants`](#fn-html-descendants), [`html.elements`](#fn-html-elements), [`html.walk`](#fn-html-walk) |
+| 遍历所有 | [`html.walk`](#fn-html-walk) |
 | 重做 | [`book.redo`](#fn-book-redo), [`editor.redo`](#fn-editor-redo) |
-| 重命名 | [`files.rename`](#fn-files-rename) |
-| 重排 | [`book.reorder_spine`](#fn-book-reorder_spine) |
+| 重命名 | [`files.rename`](#fn-files-rename), [`toc.set`](#fn-toc-set) |
+| 重排 | [`book.reorder_spine`](#fn-book-reorder_spine), [`toc.move`](#fn-toc-move) |
 | 错误 | [`check.run`](#fn-check-run), [`dialog.message`](#fn-dialog-message) |
 | 锚点 | [`preview.anchor`](#fn-preview-anchor) |
 | 键入 | [`inspect.type_text`](#fn-inspect-type_text), [`ui.type_text`](#fn-ui-type_text) |
 | 键盘 | [`ui.send_key`](#fn-ui-send_key), [`ui.type_text`](#fn-ui-type_text) |
 | 长度 | [`text.count`](#fn-text-count) |
 | 阅读顺序 | [`book.reorder_spine`](#fn-book-reorder_spine), [`book.spine`](#fn-book-spine) |
+| 降级 | [`toc.indent`](#fn-toc-indent) |
 | 面板 | [`check.show`](#fn-check-show) |
 | 顺序 | [`book.reorder_spine`](#fn-book-reorder_spine) |
 | 预览 | [`preview.find`](#fn-preview-find), [`preview.refresh`](#fn-preview-refresh), [`preview.show`](#fn-preview-show), [`preview.split_mode`](#fn-preview-split_mode) |
@@ -6216,7 +8827,7 @@ kind:button                   按类别（button/input/check/list/menu/action/ot
 
 ## 通用约定与错误提示
 
-- **命名空间注入**：脚本运行时自动注入 `book`、`files`、`editor`、`ui`、`inspect`、`preview`、`toc`、`check`、`polish`、`text`、`app` 以及「我的函数」，无需手动导入。
+- **命名空间注入**：脚本运行时自动注入 `book`、`files`、`editor`、`ui`、`inspect`、`preview`、`toc`、`check`、`polish`、`text`、`html`、`app` 以及「我的函数」，无需手动导入。
 - **导入模块的补全**：在脚本中执行 `import os`、`from pathlib import Path`、`import calibre.ebooks as eb` 等导入后，输入 `os.`、`Path.`、`eb.` 时补全列表会通过 `catalog.get_module_members()` 列出模块内的函数、类、子模块与常量，并显示签名或 docstring 摘要。
 - **错误提示**：在 bookedit 之外调用、未打开书籍、找不到控件、文件不存在等情况会抛出 `IdeError`（中文说明）；脚本异常会显示在 IDE 底部控制台的「错误」标签页中，并附带 traceback。
 - **标记为修改书籍**：标注「⚠ 修改书籍」的函数会改动当前书籍的内容（内存中的容器），记得用 `book.save()` 保存。
@@ -6224,4 +8835,4 @@ kind:button                   按类别（button/input/check/list/menu/action/ot
 
 ---
 
-共 145 个内置函数。
+共 204 个内置函数。

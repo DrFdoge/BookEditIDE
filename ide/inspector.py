@@ -17,6 +17,7 @@
 """
 
 from __future__ import absolute_import, division, print_function, unicode_literals
+from .i18n import _
 
 import time
 
@@ -44,7 +45,7 @@ class PickerOverlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.target_rect = QRect()
         self.title = ''
-        self.hint = '单击选中该控件，Esc 或右键取消'
+        self.hint = _([{'kind': 'en', 'text': 'Click to select this control, Esc or right-click to deselect'}, {'kind': 'zh_cn', 'text': '单击选中该控件，Esc 或右键取消'}])
         self.hide()
 
     def update_target(self, rect, title):

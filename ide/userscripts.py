@@ -18,6 +18,7 @@
 """
 
 from __future__ import absolute_import, division, print_function, unicode_literals
+from .i18n import _
 
 import ast
 import io
@@ -51,9 +52,9 @@ def _meta_path(name):
 def validate_name(name):
     """校验用户函数名称，非法时抛出 ValueError。"""
     if not name or not NAME_RE.match(name):
-        raise ValueError('函数名只能包含字母、数字和下划线，且不能以数字开头：%r' % (name,))
+        raise ValueError(_([{'kind': 'en', 'text': 'Function name can only contain letters, numbers, and underscores, and cannot start with a number: %r'}, {'kind': 'zh_cn', 'text': '函数名只能包含字母、数字和下划线，且不能以数字开头：%r'}]) % (name,))
     if name.startswith('__'):
-        raise ValueError('函数名不能以双下划线开头（保留名称）：%s' % name)
+        raise ValueError(_([{'kind': 'en', 'text': 'Function name cannot start with double underscore (reserved name): %s'}, {'kind': 'zh_cn', 'text': '函数名不能以双下划线开头（保留名称）：%s'}]) % name)
     return name
 
 
@@ -75,7 +76,7 @@ def list_functions():
         ans.append({
             'name': name,
             'title': name,
-            'summary': meta.get('description', '') or '用户自定义函数',
+            'summary': meta.get('description', '') or _([{'kind': 'en', 'text': 'User-defined function.'}, {'kind': 'zh_cn', 'text': '用户自定义函数'}]),
             'is_user': True,
         })
     return ans
@@ -98,7 +99,7 @@ def read_function(name):
     validate_name(name)
     p = _py_path(name)
     if not os.path.exists(p):
-        raise FileNotFoundError('用户函数不存在：%s' % name)
+        raise FileNotFoundError(_([{'kind': 'en', 'text': 'User function does not exist: %s'}, {'kind': 'zh_cn', 'text': '用户函数不存在：%s'}]) % name)
     with io.open(p, 'r', encoding='utf-8') as f:
         code = f.read()
     meta = _read_meta(name)
@@ -149,16 +150,16 @@ def save_function(name, code, description=''):
     """
     validate_name(name)
     if not code or not code.strip():
-        raise ValueError('函数源码不能为空')
+        raise ValueError(_([{'kind': 'en', 'text': 'Function Source Code Cannot Be Empty'}, {'kind': 'zh_cn', 'text': '函数源码不能为空'}]))
     # 语法检查
     try:
         compile(code, '<user-function-%s>' % name, 'exec')
     except SyntaxError as e:
-        raise ValueError('函数源码存在语法错误：第 %s 行 %s' % (e.lineno, e.msg))
+        raise ValueError(_([{'kind': 'en', 'text': 'Function Source Code Contains Syntax Error: Line %s %s'}, {'kind': 'zh_cn', 'text': '函数源码存在语法错误：第 %s 行 %s'}]) % (e.lineno, e.msg))
     defs = extract_definitions(code)
     warning = ''
     if name not in defs:
-        warning = '源码中没有找到名为 %s 的顶层 def，该函数暂时无法在脚本中直接调用' % name
+        warning = _([{'kind': 'en', 'text': 'No top-level def named %s was found in the source code, this function cannot currently be called directly from the script'}, {'kind': 'zh_cn', 'text': '源码中没有找到名为 %s 的顶层 def，该函数暂时无法在脚本中直接调用'}]) % name
     if not description:
         description = extract_docstring(code).strip().split('\n')[0] if extract_docstring(code) else ''
 
@@ -218,14 +219,14 @@ def user_function_specs():
             data = read_function(name)
         except Exception:
             continue
-        desc = data.get('description', '') or '用户自定义函数'
+        desc = data.get('description', '') or _([{'kind': 'en', 'text': 'User-defined function.'}, {'kind': 'zh_cn', 'text': '用户自定义函数'}])
         doc = extract_docstring(data['code']) or desc
         ans.append({
             'name': name,
             'namespace': None,
             'member': name,
             'group': 'user',
-            'group_title': '我的函数',
+            'group_title': _([{'kind': 'en', 'text': 'My Functions'}, {'kind': 'zh_cn', 'text': '我的函数'}]),
             'title': name,
             'summary': desc,
             'is_user': True,
@@ -233,7 +234,7 @@ def user_function_specs():
             'details': doc,
             'signature': '%s(*args, **kwargs)' % name,
             'params': [],
-            'returns': '取决于用户函数实现',
+            'returns': _([{'kind': 'en', 'text': 'Depends on the user function implementation'}, {'kind': 'zh_cn', 'text': '取决于用户函数实现'}]),
             'returns_type': '',
             'example': '',
             'raises': '',

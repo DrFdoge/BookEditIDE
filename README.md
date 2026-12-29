@@ -28,6 +28,31 @@ bookedit 本体的函数与界面控件。
   bookedit_ide/user_functions/名称.py` + `.json`），之后在任何脚本里可直接调用；
   支持新建、编辑、删除
 
+## 界面语言
+
+界面支持 **简体中文**（默认）与 **English** 两种语言，可在工具栏右侧的 🌐 语言按钮中切换，
+选择后立即生效并写入 `~/.config/calibre/plugins/bookedit_ide/settings.json`，下次打开保持。
+
+- **原理**：界面文本不再写死，而是通过全局翻译函数 `_()` 选取：
+
+  ```python
+  _([
+      {'kind': 'en', 'text': 'Run script'},
+      {'kind': 'zh_cn', 'text': '运行脚本'},
+  ])
+  ```
+
+  返回当前界面语言对应的 `str`（`LocalizedText`，`str` 的子类，切换语言后重新读取时
+  自动按新语言解析）。函数库、文档、示例、对话框等都会跟随语言切换。
+  前端页面同样提供全局 `_()`（`ui/i18n.js`），静态文本通过 `data-i18n*` 属性刷新。
+- **重新生成译文**：`scripts/i18n_convert.py` 扫描源码中残留的中文字符串并调用
+  微软 Bing 翻译接口（译文缓存在 `scripts/.i18n_cache.json`，重复运行幂等）：
+
+  ```bash
+  python3 scripts/i18n_convert.py --dry-run   # 只统计，不写文件
+  python3 scripts/i18n_convert.py             # 转换并写入
+  ```
+
 ## 兼容性
 测试中旧版Calibre 4.9.1与最新Calibre 9.5可运行
 

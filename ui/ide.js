@@ -58,8 +58,20 @@
     toastTimer = setTimeout(function () { t.className = ''; }, 2600);
   }
 
+  /* ======================== 界面语言 ======================== */
+  /* 后端持有当前语言（i18n.py），前端启动时通过 get_language 同步；
+   * 切换语言后重新读取函数库、重绘静态文本与动态区域。 */
+  function syncUiLanguage() {
+    var i18n = window.__ideI18n;
+    if (!i18n) return;
+    try { i18n.setUiLanguage(state.language || 'zh_cn'); } catch (e) { }
+  }
+
   /* ======================== 全局状态 ======================== */
   var state = {
+    language: 'zh_cn',
+    languages: [],
+    currentDocName: null,
     bridge: null,
     connected: false,
     catalog: null,
@@ -86,7 +98,8 @@
     /* ---- 编辑器偏好与脚本文件 ---- */
     lineWrapping: true,      // 自动换行（默认开启）
     indentGuides: true,      // 缩进参考线（默认开启）
-    scriptName: '未命名脚本.py',
+    scriptName: '',
+    scriptNameDefault: true,
     currentPath: '',         // 当前脚本关联的本地文件路径（空 = 尚未保存到文件）
     /* ---- 导入模块补全缓存 ---- */
     importAliases: {},       // 绑定名 -> 模块/对象路径（来自 import / from ... import）
@@ -108,9 +121,9 @@
   function bcall(name) {
     var args = Array.prototype.slice.call(arguments, 1);
     return new Promise(function (resolve, reject) {
-      if (!state.bridge) { reject(new Error('后端尚未连接')); return; }
+      if (!state.bridge) { reject(new Error(_([{kind: 'en', text: "Backend not connected yet"}, {kind: 'zh_cn', text: "后端尚未连接"}]))); return; }
       var fn = state.bridge[name];
-      if (typeof fn !== 'function') { reject(new Error('后端缺少方法：' + name)); return; }
+      if (typeof fn !== 'function') { reject(new Error(_([{kind: 'en', text: "Backend is missing method:"}, {kind: 'zh_cn', text: "后端缺少方法："}]) + name)); return; }
       try {
         fn.apply(state.bridge, args.concat([function (reply) { resolve(parseJSON(reply)); }]));
       } catch (e) {
@@ -131,7 +144,7 @@
       state.bridge = b;
       state.connected = true;
       setupBridgeSignals();
-      setConnectionState('ok', '已连接后端');
+      setConnectionState('ok', _([{kind: 'en', text: "Backend connected"}, {kind: 'zh_cn', text: "已连接后端"}]));
       initAfterBridge();
     });
   }
@@ -157,8 +170,84 @@
     node.textContent = text;
   }
 
+  /* 从后端读取当前界面语言并应用到前端（启动与切换语言时调用） */
+  function syncLanguageFromBackend() {
+    if (!state.bridge) return Promise.resolve(state.language);
+    return bcall('get_language').then(function (res) {
+      if (res && res.ok) {
+        state.language = res.language || 'zh_cn';
+        state.languages = res.languages || [];
+        syncUiLanguage();
+        if (window.__ideI18n && window.__ideI18n.applyStaticI18n) {
+          try { window.__ideI18n.applyStaticI18n(document); } catch (e) { }
+        }
+        renderLanguagePicker();
+        renderWelcome();
+      }
+      return state.language;
+    }).catch(function () { return state.language; });
+  }
+
+  /* 切换界面语言：先写后端（持久化），再重绘前端 */
+  function changeLanguage(code) {
+    if (!code || code === state.language) return;
+    state.language = code;
+    syncUiLanguage();
+    if (window.__ideI18n && window.__ideI18n.applyStaticI18n) {
+      try { window.__ideI18n.applyStaticI18n(document); } catch (e) { }
+    }
+    renderWelcome();
+    if (state.scriptNameDefault) setScriptName('');
+    if (state.connected) {
+      setConnectionState('ok', _([{kind: 'en', text: "Backend connected"}, {kind: 'zh_cn', text: "已连接后端"}]));
+    }
+    if (!state.bridge) return;
+    bcall('set_language', code).then(function () {
+      state.docCache = {};
+      refreshCatalog().then(function () {
+        renderTree();
+        if (state.currentDocName) showDocInPanel(state.currentDocName);
+      });
+      loadSamples();
+      renderLanguagePicker();
+      pollState();
+    }).catch(function (e) { showToast(String(e), 'warn'); });
+  }
+
+  /* 工具栏语言选择列表（由后端 languages 构建） */
+  function renderLanguagePicker() {
+    var wrap = $('lang-menu');
+    if (!wrap) return;
+    var list = state.languages && state.languages.length ? state.languages : [
+      { kind: 'zh_cn', name: '简体中文' }, { kind: 'en', name: 'English' }
+    ];
+    clear(wrap);
+    list.forEach(function (item) {
+      var node = el('div', 'menu-item' + (item.kind === state.language ? ' active' : ''),
+        item.name || item.kind);
+      node.setAttribute('data-kind', item.kind);
+      node.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        wrap.classList.add('hidden');
+        changeLanguage(item.kind);
+      });
+      wrap.appendChild(node);
+    });
+    var btn = $('btn-lang');
+    if (btn) {
+      var cur = null;
+      list.forEach(function (item) { if (item.kind === state.language) cur = item; });
+      btn.title = _([{kind: 'en', text: 'Switch interface language'},
+                     {kind: 'zh_cn', text: '切换界面语言'}]);
+      //btn.textContent = '🌐 ' + ((cur && cur.name) || state.language);
+      btn.textContent = '🌐 ' + 'language';
+    }
+  }
+
   function initAfterBridge() {
-    refreshCatalog().then(function () {
+    syncLanguageFromBackend().then(function () {
+      return refreshCatalog();
+    }).then(function () {
       restoreLastSession().then(function (restored) {
         loadSamples();
         if (!restored && !state.cm.getValue().trim()) {
@@ -166,7 +255,7 @@
           setTimeout(function () {
             if (!state.cm.getValue().trim() && state.samples.length) {
               applyLoadedScript(state.samples[0].code,
-                '示例：' + (state.samples[0].title || state.samples[0].id), '');
+                _([{kind: 'en', text: "Example:"}, {kind: 'zh_cn', text: "示例："}]) + (state.samples[0].title || state.samples[0].id), '');
             }
           }, 200);
         }
@@ -184,7 +273,7 @@
   function restoreLastSession() {
     return bcall('get_last_script').then(function (sess) {
       if (sess && sess.ok && typeof sess.code === 'string' && sess.code.length) {
-        applyLoadedScript(sess.code, sess.name || '未命名脚本.py', sess.path || '');
+        applyLoadedScript(sess.code, sess.name || _([{kind: 'en', text: "Untitled script.py"}, {kind: 'zh_cn', text: "未命名脚本.py"}]), sess.path || '');
         setLineWrapping(sess.line_wrapping !== false, true);
         setIndentGuides(sess.indent_guides !== false, true);
         return true;
@@ -218,10 +307,10 @@
       rebuildIndexes();
       renderTree();
       if (cat.load_errors && cat.load_errors.length) {
-        console.error('函数库加载错误：', cat.load_errors.join('\n'));
+        console.error(_([{kind: 'en', text: "Function Library Load Error:"}, {kind: 'zh_cn', text: "函数库加载错误："}]), cat.load_errors.join('\n'));
       }
     }).catch(function (e) {
-      console.error('获取函数库失败', e);
+      console.error(_([{kind: 'en', text: "Failed to get function library"}, {kind: 'zh_cn', text: "获取函数库失败"}]), e);
     });
   }
 
@@ -290,7 +379,7 @@
       },
       priority: 1
     };
-    try { state.cm.addOverlay(state._overlay); } catch (e) { console.error('addOverlay 出错', e); }
+    try { state.cm.addOverlay(state._overlay); } catch (e) { console.error(_([{kind: 'en', text: "addOverlay error"}, {kind: 'zh_cn', text: "addOverlay 出错"}]), e); }
   }
 
   function funcMatches(f, q) {
@@ -305,7 +394,7 @@
     clear(root);
     var cat = state.catalog;
     if (!cat) {
-      root.appendChild(el('div', 'tree-empty', '正在载入函数库…'));
+      root.appendChild(el('div', 'tree-empty', _([{kind: 'en', text: "Loading function library…"}, {kind: 'zh_cn', text: "正在载入函数库…"}])));
       return;
     }
     var q = ($('func-search').value || '').trim().toLowerCase();
@@ -328,7 +417,7 @@
     root.appendChild(buildUserGroupNode(users, !q && state.collapsed['__user__']));
 
     if (!shown) {
-      root.appendChild(el('div', 'tree-empty', '没有匹配的函数'));
+      root.appendChild(el('div', 'tree-empty', _([{kind: 'en', text: "No matching function"}, {kind: 'zh_cn', text: "没有匹配的函数"}])));
     }
     root.scrollTop = scrollTop;
   }
@@ -343,7 +432,7 @@
     head.appendChild(el('span', 'g-count', String(funcs.length)));
     if (isUser) {
       var add = el('span', 'g-add', '＋');
-      add.title = '新建用户函数';
+      add.title = _([{kind: 'en', text: "Create a new user function"}, {kind: 'zh_cn', text: "新建用户函数"}]);
       add.addEventListener('click', function (ev) { ev.stopPropagation(); newUserFunction(); });
       head.appendChild(add);
     }
@@ -363,11 +452,11 @@
       item.appendChild(el('span', 'ti-title', f.title || ''));
       if (isUser) {
         var edit = el('span', 'ti-edit', '✎');
-        edit.title = '编辑此函数';
+        edit.title = _([{kind: 'en', text: "Edit this function"}, {kind: 'zh_cn', text: "编辑此函数"}]);
         edit.addEventListener('click', function (ev) { ev.stopPropagation(); editUserFunction(f.name); });
         item.appendChild(edit);
         var del = el('span', 'ti-del', '×');
-        del.title = '删除此函数';
+        del.title = _([{kind: 'en', text: "Delete this function"}, {kind: 'zh_cn', text: "删除此函数"}]);
         del.addEventListener('click', function (ev) { ev.stopPropagation(); deleteUserFunction(f.name); });
         item.appendChild(del);
       }
@@ -390,9 +479,9 @@
     var head = el('div', 'tree-group-head');
     var caret = el('span', 'caret', collapsed ? '▸' : '▾');
     head.appendChild(caret);
-    head.appendChild(el('span', 'g-title', '我的函数'));
+    head.appendChild(el('span', 'g-title', _([{kind: 'en', text: "My Functions"}, {kind: 'zh_cn', text: "我的函数"}])));
     var add = el('span', 'g-add', '＋');
-    add.title = '新建用户函数';
+    add.title = _([{kind: 'en', text: "Create a new user function"}, {kind: 'zh_cn', text: "新建用户函数"}]);
     add.addEventListener('click', function (ev) { ev.stopPropagation(); newUserFunction(); });
     head.appendChild(add);
     head.appendChild(el('span', 'g-count', String(users.length)));
@@ -405,7 +494,7 @@
 
     var items = el('div', 'tree-items');
     if (!users.length) {
-      items.appendChild(el('div', 'tree-empty', '还没有用户函数：点击 ＋ 或「把当前脚本存为我的函数」'));
+      items.appendChild(el('div', 'tree-empty', _([{kind: 'en', text: "No user functions yet: click ＋ or \"Save current script as my function\""}, {kind: 'zh_cn', text: "还没有用户函数：点击 ＋ 或「把当前脚本存为我的函数」"}])));
     }
     users.forEach(function (u) {
       var item = el('div', 'tree-item');
@@ -413,11 +502,11 @@
       item.appendChild(el('span', 'ti-name', u.name));
       item.appendChild(el('span', 'ti-title', u.summary || ''));
       var edit = el('span', 'ti-edit', '✎');
-      edit.title = '编辑此函数';
+      edit.title = _([{kind: 'en', text: "Edit this function"}, {kind: 'zh_cn', text: "编辑此函数"}]);
       edit.addEventListener('click', function (ev) { ev.stopPropagation(); editUserFunction(u.name); });
       item.appendChild(edit);
       var del = el('span', 'ti-del', '×');
-      del.title = '删除此函数';
+      del.title = _([{kind: 'en', text: "Delete this function"}, {kind: 'zh_cn', text: "删除此函数"}]);
       del.addEventListener('click', function (ev) { ev.stopPropagation(); deleteUserFunction(u.name); });
       item.appendChild(del);
       item.addEventListener('click', function () {
@@ -451,6 +540,7 @@
 
   function showDocInPanel(name) {
     var seq = ++state.docReqSeq;
+    state.currentDocName = name;
     return getDoc(name).then(function (doc) {
       if (seq !== state.docReqSeq) return;   // 丢弃过期响应
       if (!doc) return;
@@ -470,15 +560,15 @@
     var box = el('div', 'doc-code');
     box.appendChild(document.createTextNode(text));
     if (showCopy) {
-      var b = el('button', 'copy-btn', '复制');
+      var b = el('button', 'copy-btn', _([{kind: 'en', text: "Copy"}, {kind: 'zh_cn', text: "复制"}]));
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
         if (copyText(text)) {
-          b.textContent = '已复制';
-          setTimeout(function () { b.textContent = '复制'; }, 1200);
+          b.textContent = _([{kind: 'en', text: "Copied"}, {kind: 'zh_cn', text: "已复制"}]);
+          setTimeout(function () { b.textContent = _([{kind: 'en', text: "Copy"}, {kind: 'zh_cn', text: "复制"}]); }, 1200);
         } else {
-          b.textContent = '失败';
-          setTimeout(function () { b.textContent = '复制'; }, 1200);
+          b.textContent = _([{kind: 'en', text: "Failed"}, {kind: 'zh_cn', text: "失败"}]);
+          setTimeout(function () { b.textContent = _([{kind: 'en', text: "Copy"}, {kind: 'zh_cn', text: "复制"}]); }, 1200);
         }
       });
       box.appendChild(b);
@@ -494,30 +584,30 @@
     var head = el('div', 'doc-head');
     head.appendChild(el('span', 'doc-title', doc.title || doc.name));
     if (doc.group_title) head.appendChild(el('span', 'doc-badge', doc.group_title));
-    if (doc.is_user) head.appendChild(el('span', 'doc-badge user', '我的函数'));
-    if (doc.modifies) head.appendChild(el('span', 'doc-badge warn', '⚠ 会修改书籍'));
+    if (doc.is_user) head.appendChild(el('span', 'doc-badge user', _([{kind: 'en', text: "My Functions"}, {kind: 'zh_cn', text: "我的函数"}])));
+    if (doc.modifies) head.appendChild(el('span', 'doc-badge warn', _([{kind: 'en', text: "⚠ Will modify the book"}, {kind: 'zh_cn', text: "⚠ 会修改书籍"}])));
     wrap.appendChild(head);
     wrap.appendChild(el('div', 'doc-fullname', doc.name));
 
     if (doc.signature) {
-      wrap.appendChild(el('div', 'doc-section-title', '签名'));
+      wrap.appendChild(el('div', 'doc-section-title', _([{kind: 'en', text: "Signature"}, {kind: 'zh_cn', text: "签名"}])));
       wrap.appendChild(codeBlock(doc.signature, true));
     }
     if (doc.summary) {
-      wrap.appendChild(el('div', 'doc-section-title', '摘要'));
+      wrap.appendChild(el('div', 'doc-section-title', _([{kind: 'en', text: "Summary"}, {kind: 'zh_cn', text: "摘要"}])));
       wrap.appendChild(el('div', 'doc-details', doc.summary));
     }
     if (doc.details && doc.details !== doc.summary) {
-      wrap.appendChild(el('div', 'doc-section-title', '详细说明'));
+      wrap.appendChild(el('div', 'doc-section-title', _([{kind: 'en', text: "Detailed Description"}, {kind: 'zh_cn', text: "详细说明"}])));
       wrap.appendChild(el('div', 'doc-details', doc.details));
     }
     if (doc.params && doc.params.length) {
-      wrap.appendChild(el('div', 'doc-section-title', '参数'));
+      wrap.appendChild(el('div', 'doc-section-title', _([{kind: 'en', text: "Parameters"}, {kind: 'zh_cn', text: "参数"}])));
       var table = el('table', 'doc-params');
       var trh = el('tr');
-      trh.appendChild(el('th', null, '参数'));
-      trh.appendChild(el('th', null, '类型'));
-      trh.appendChild(el('th', null, '说明'));
+      trh.appendChild(el('th', null, _([{kind: 'en', text: "Parameters"}, {kind: 'zh_cn', text: "参数"}])));
+      trh.appendChild(el('th', null, _([{kind: 'en', text: "Type"}, {kind: 'zh_cn', text: "类型"}])));
+      trh.appendChild(el('th', null, _([{kind: 'en', text: "Instructions"}, {kind: 'zh_cn', text: "说明"}])));
       table.appendChild(trh);
       doc.params.forEach(function (p) {
         var tr = el('tr');
@@ -527,7 +617,7 @@
         td2.appendChild(el('span', 'p-type', p.type || ''));
         if (!p.required) {
           td2.appendChild(document.createTextNode(' '));
-          td2.appendChild(el('span', 'p-opt', '可选' + (p.default !== null && p.default !== undefined ? '，默认 ' + JSON.stringify(p.default) : '')));
+          td2.appendChild(el('span', 'p-opt', _([{kind: 'en', text: "Optional"}, {kind: 'zh_cn', text: "可选"}]) + (p.default !== null && p.default !== undefined ? _([{kind: 'en', text: "Default "}, {kind: 'zh_cn', text: "，默认 "}]) + JSON.stringify(p.default) : '')));
         }
         tr.appendChild(td2);
         tr.appendChild(el('td', null, p.desc || ''));
@@ -536,7 +626,7 @@
       wrap.appendChild(table);
     }
     if (doc.returns || doc.returns_type) {
-      wrap.appendChild(el('div', 'doc-section-title', '返回值'));
+      wrap.appendChild(el('div', 'doc-section-title', _([{kind: 'en', text: "Return value"}, {kind: 'zh_cn', text: "返回值"}])));
       var ret = el('div', 'doc-ret');
       if (doc.returns_type) ret.appendChild(el('span', 'rt', doc.returns_type));
       if (doc.returns_type && doc.returns) ret.appendChild(document.createTextNode('  '));
@@ -544,20 +634,20 @@
       wrap.appendChild(ret);
     }
     if (doc.example) {
-      wrap.appendChild(el('div', 'doc-section-title', '示例'));
+      wrap.appendChild(el('div', 'doc-section-title', _([{kind: 'en', text: "Example"}, {kind: 'zh_cn', text: "示例"}])));
       wrap.appendChild(codeBlock(doc.example, true));
-      var ins = el('button', 'btn doc-inline-btn', '插入到编辑器');
+      var ins = el('button', 'btn doc-inline-btn', _([{kind: 'en', text: "Insert into Editor"}, {kind: 'zh_cn', text: "插入到编辑器"}]));
       ins.addEventListener('click', function () { insertIntoEditor(doc.example); });
       wrap.appendChild(ins);
     }
     if (doc.raises) {
-      wrap.appendChild(el('div', 'doc-section-title', '可能抛出的异常'));
+      wrap.appendChild(el('div', 'doc-section-title', _([{kind: 'en', text: "Exceptions that may be thrown"}, {kind: 'zh_cn', text: "可能抛出的异常"}])));
       wrap.appendChild(el('div', 'doc-details', doc.raises));
     }
     if (doc.code) {
-      wrap.appendChild(el('div', 'doc-section-title', '函数源码'));
+      wrap.appendChild(el('div', 'doc-section-title', _([{kind: 'en', text: "Function Source Code"}, {kind: 'zh_cn', text: "函数源码"}])));
       wrap.appendChild(codeBlock(doc.code, true));
-      var loadBtn = el('button', 'btn doc-inline-btn', '载入到编辑器');
+      var loadBtn = el('button', 'btn doc-inline-btn', _([{kind: 'en', text: "Load into editor"}, {kind: 'zh_cn', text: "载入到编辑器"}]));
       loadBtn.addEventListener('click', function () {
         applyLoadedScript(doc.code, doc.name + '.py', '');
       });
@@ -571,19 +661,19 @@
     var root = $('doc-content');
     clear(root);
     var w = el('div', 'doc-welcome');
-    w.appendChild(el('h2', null, 'BookEdit IDE 函数文档'));
-    w.appendChild(el('p', null, '在左侧函数库中单击函数可在此查看完整中文文档；在编辑器中把光标停在函数名上，或调出补全列表时，也会自动显示文档。'));
-    w.appendChild(el('div', 'doc-section-title', '常用操作'));
+    w.appendChild(el('h2', null, _([{kind: 'en', text: "BookEdit IDE Function documentation"}, {kind: 'zh_cn', text: "BookEdit IDE 函数文档"}])));
+    w.appendChild(el('p', null, _([{kind: 'en', text: "Click a function in the function library on the left to view the full Chinese documentation here; in the editor, hover over the function name or bring up the autocomplete list, the documentation will also display automatically."}, {kind: 'zh_cn', text: "在左侧函数库中单击函数可在此查看完整中文文档；在编辑器中把光标停在函数名上，或调出补全列表时，也会自动显示文档。"}])));
+    w.appendChild(el('div', 'doc-section-title', _([{kind: 'en', text: "Common operations"}, {kind: 'zh_cn', text: "常用操作"}])));
     var col = el('div', 'kcol');
     var rows = [
-      ['Ctrl+Enter', '运行当前脚本'],
-      ['Ctrl+S / Ctrl+O', '保存脚本到本地文件 / 从本地文件打开脚本'],
-      ['Ctrl+Space', '手动调出代码补全'],
-      ['Ctrl+/', '注释 / 取消注释选中行'],
-      ['Ctrl+F', '在当前脚本中查找'],
-      ['双击函数', '在光标处插入函数调用'],
-      ['审查元素', '拾取 bookedit 的按钮/输入框/动作，并执行点击、输入、发送按键'],
-      ['我的函数', '把脚本保存为私有函数，之后可在任意脚本中直接调用']
+      ['Ctrl+Enter', _([{kind: 'en', text: "Run current script"}, {kind: 'zh_cn', text: "运行当前脚本"}])],
+      ['Ctrl+S / Ctrl+O', _([{kind: 'en', text: "Save script to local file / Open script from local file"}, {kind: 'zh_cn', text: "保存脚本到本地文件 / 从本地文件打开脚本"}])],
+      ['Ctrl+Space', _([{kind: 'en', text: "Manually trigger code completion"}, {kind: 'zh_cn', text: "手动调出代码补全"}])],
+      ['Ctrl+/', _([{kind: 'en', text: "Comment / Uncomment selected lines"}, {kind: 'zh_cn', text: "注释 / 取消注释选中行"}])],
+      ['Ctrl+F', _([{kind: 'en', text: "Search in the current script."}, {kind: 'zh_cn', text: "在当前脚本中查找"}])],
+      [_([{kind: 'en', text: "Double-click function"}, {kind: 'zh_cn', text: "双击函数"}]), _([{kind: 'en', text: "Insert a function call at the cursor position."}, {kind: 'zh_cn', text: "在光标处插入函数调用"}])],
+      [_([{kind: 'en', text: "Inspect Element"}, {kind: 'zh_cn', text: "审查元素"}]), _([{kind: 'en', text: "Pick the button/input box/action of bookedit and perform click, input, or send key"}, {kind: 'zh_cn', text: "拾取 bookedit 的按钮/输入框/动作，并执行点击、输入、发送按键"}])],
+      [_([{kind: 'en', text: "My Functions"}, {kind: 'zh_cn', text: "我的函数"}]), _([{kind: 'en', text: "Save the script as a private function, which can later be called directly from any script."}, {kind: 'zh_cn', text: "把脚本保存为私有函数，之后可在任意脚本中直接调用"}])]
     ];
     rows.forEach(function (r) {
       var row = el('div', 'krow');
@@ -592,8 +682,8 @@
       col.appendChild(row);
     });
     w.appendChild(col);
-    w.appendChild(el('div', 'doc-section-title', '提示'));
-    w.appendChild(el('p', null, '脚本可直接使用 book、files、editor、ui、inspect、preview、toc、check、polish、text、app、native、dialog 这些命名空间。例如：book.info()、files.read(name)、native.boss()、dialog.pick_files()、dialog.reorder(...)。'));
+    w.appendChild(el('div', 'doc-section-title', _([{kind: 'en', text: "Prompt."}, {kind: 'zh_cn', text: "提示"}])));
+    w.appendChild(el('p', null, _([{kind: 'en', text: "Scripts can directly use the namespaces book, files, editor, ui, inspect, preview, toc, check, polish, text, html, app, native, dialog. For example: book.info(), files.read(name), native.boss(), html.load(text), dialog.pick_files(), dialog.reorder(...)."}, {kind: 'zh_cn', text: "脚本可直接使用 book、files、editor、ui、inspect、preview、toc、check、polish、text、html、app、native、dialog 这些命名空间。例如：book.info()、files.read(name)、native.boss()、html.load(text)、dialog.pick_files()、dialog.reorder(...)。"}])));
     root.appendChild(w);
     $('doc-panel').scrollTop = 0;
   }
@@ -677,7 +767,8 @@
   }
 
   function setScriptName(name) {
-    state.scriptName = name || '未命名脚本.py';
+    state.scriptNameDefault = !name;
+    state.scriptName = name || _([{kind: 'en', text: "Untitled script.py"}, {kind: 'zh_cn', text: "未命名脚本.py"}]);
     $('script-name').textContent = state.scriptName;
     $('script-name').title = state.currentPath || state.scriptName;
   }
@@ -712,7 +803,7 @@
     state.cm.setValue(code || '');
     state.cm.clearHistory();
     state.cm.setCursor(0, 0);
-    setScriptName(name || '未命名脚本.py');
+    setScriptName(name || _([{kind: 'en', text: "Untitled script.py"}, {kind: 'zh_cn', text: "未命名脚本.py"}]));
     markModified(false);
     scanImportsNow();
     saveScriptSoon();
@@ -738,7 +829,7 @@
     var b = $('btn-wrap');
     if (b) b.classList.toggle('active-off', !on);
     if (!silent) {
-      showToast(on ? '已开启自动换行' : '已关闭自动换行');
+      showToast(on ? _([{kind: 'en', text: "Word wrap enabled"}, {kind: 'zh_cn', text: "已开启自动换行"}]) : _([{kind: 'en', text: "Word wrap turned off"}, {kind: 'zh_cn', text: "已关闭自动换行"}]));
       saveScriptSoon();
     }
   }
@@ -810,7 +901,7 @@
       state.cm.refresh();
     }
     if (!silent) {
-      showToast(on ? '已开启缩进参考线' : '已关闭缩进参考线');
+      showToast(on ? _([{kind: 'en', text: "Indentation guide enabled"}, {kind: 'zh_cn', text: "已开启缩进参考线"}]) : _([{kind: 'en', text: "Indent guide turned off"}, {kind: 'zh_cn', text: "已关闭缩进参考线"}]));
       saveScriptSoon();
     }
   }
@@ -820,40 +911,40 @@
 
   /* ======================== 脚本文件：保存 / 导入 ======================== */
   function saveScriptToFile() {
-    if (!state.bridge) { showToast('后端尚未连接'); return; }
+    if (!state.bridge) { showToast(_([{kind: 'en', text: "Backend not connected yet"}, {kind: 'zh_cn', text: "后端尚未连接"}])); return; }
     var code = state.cm.getValue();
-    var suggested = state.scriptName || '未命名脚本.py';
+    var suggested = state.scriptName || _([{kind: 'en', text: "Untitled script.py"}, {kind: 'zh_cn', text: "未命名脚本.py"}]);
     if (state.currentPath) {
       // 已关联本地文件：直接覆盖保存
       bcall('save_script_file', state.currentPath, code).then(function (res) {
-        if (!res || !res.ok) { showToast('保存失败：' + ((res && res.error) || '未知错误'), 'warn'); return; }
+        if (!res || !res.ok) { showToast(_([{kind: 'en', text: "Save failed:"}, {kind: 'zh_cn', text: "保存失败："}]) + ((res && res.error) || _([{kind: 'en', text: "Unknown error"}, {kind: 'zh_cn', text: "未知错误"}])), 'warn'); return; }
         state.currentPath = res.path || state.currentPath;
         setScriptName(res.name || suggested);
         markModified(false);
         saveScriptSoon();
-        showToast('已保存到 ' + res.path);
-      }).catch(function (e) { showToast('保存失败：' + e, 'warn'); });
+        showToast(_([{kind: 'en', text: "Saved to "}, {kind: 'zh_cn', text: "已保存到 "}]) + res.path);
+      }).catch(function (e) { showToast(_([{kind: 'en', text: "Save failed:"}, {kind: 'zh_cn', text: "保存失败："}]) + e, 'warn'); });
       return;
     }
     bcall('export_script_dialog', code, suggested).then(function (res) {
       if (!res || res.cancelled) return;
-      if (!res.ok) { showToast('保存失败：' + ((res && res.error) || '未知错误'), 'warn'); return; }
+      if (!res.ok) { showToast(_([{kind: 'en', text: "Save failed:"}, {kind: 'zh_cn', text: "保存失败："}]) + ((res && res.error) || _([{kind: 'en', text: "Unknown error"}, {kind: 'zh_cn', text: "未知错误"}])), 'warn'); return; }
       state.currentPath = res.path || '';
       setScriptName(res.name || suggested);
       markModified(false);
       saveScriptSoon();
-      showToast('已保存到 ' + res.path);
-    }).catch(function (e) { showToast('保存失败：' + e, 'warn'); });
+      showToast(_([{kind: 'en', text: "Saved to "}, {kind: 'zh_cn', text: "已保存到 "}]) + res.path);
+    }).catch(function (e) { showToast(_([{kind: 'en', text: "Save failed:"}, {kind: 'zh_cn', text: "保存失败："}]) + e, 'warn'); });
   }
 
   function importScriptFile() {
-    if (!state.bridge) { showToast('后端尚未连接'); return; }
+    if (!state.bridge) { showToast(_([{kind: 'en', text: "Backend not connected yet"}, {kind: 'zh_cn', text: "后端尚未连接"}])); return; }
     bcall('import_script_dialog').then(function (res) {
       if (!res || res.cancelled) return;
-      if (!res.ok) { showToast('导入失败：' + ((res && res.error) || '未知错误'), 'warn'); return; }
-      applyLoadedScript(res.code || '', res.name || '导入的脚本.py', res.path || '');
-      showToast('已导入 ' + (res.path || res.name));
-    }).catch(function (e) { showToast('导入失败：' + e, 'warn'); });
+      if (!res.ok) { showToast(_([{kind: 'en', text: "Import failed:"}, {kind: 'zh_cn', text: "导入失败："}]) + ((res && res.error) || _([{kind: 'en', text: "Unknown error"}, {kind: 'zh_cn', text: "未知错误"}])), 'warn'); return; }
+      applyLoadedScript(res.code || '', res.name || _([{kind: 'en', text: "Imported script.py"}, {kind: 'zh_cn', text: "导入的脚本.py"}]), res.path || '');
+      showToast(_([{kind: 'en', text: "Imported "}, {kind: 'zh_cn', text: "已导入 "}]) + (res.path || res.name));
+    }).catch(function (e) { showToast(_([{kind: 'en', text: "Import failed:"}, {kind: 'zh_cn', text: "导入失败："}]) + e, 'warn'); });
   }
 
   /* ======================== 代码补全 ======================== */
@@ -866,7 +957,7 @@
     if (!state.cm || state.cm.somethingSelected()) return;
     try {
       state.cm.showHint({ hint: ideHint, completeSingle: false });
-    } catch (e) { console.error('showHint 出错', e); }
+    } catch (e) { console.error(_([{kind: 'en', text: "showHint error"}, {kind: 'zh_cn', text: "showHint 出错"}]), e); }
   }
 
   function scheduleHint(delay) {
@@ -958,11 +1049,11 @@
       var stripped = raw.replace(/^\s+/, '');
       var md = /^\s*(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(raw);
       if (md && !localDefMap[md[1]]) {
-        localDefs.push(md[1]); localDefMap[md[1]] = true; localDefKinds[md[1]] = '函数';
+        localDefs.push(md[1]); localDefMap[md[1]] = true; localDefKinds[md[1]] = _([{kind: 'en', text: "Function"}, {kind: 'zh_cn', text: "函数"}]);
       }
       var mc = /^\s*class\s+([A-Za-z_][A-Za-z0-9_]*)\s*[:(]/.exec(raw);
       if (mc && !localDefMap[mc[1]]) {
-        localDefs.push(mc[1]); localDefMap[mc[1]] = true; localDefKinds[mc[1]] = '类';
+        localDefs.push(mc[1]); localDefMap[mc[1]] = true; localDefKinds[mc[1]] = _([{kind: 'en', text: "Class"}, {kind: 'zh_cn', text: "类"}]);
       }
       if (/^(?:import|from)\s/.test(stripped)) {
         var stmt = stripped;
@@ -1002,7 +1093,7 @@
 
   /* ======================== 模块成员缓存请求 ======================== */
   function finishModuleFetch(target, res) {
-    state.moduleMembers[target] = res || { ok: false, members: [], error: '读取模块成员失败' };
+    state.moduleMembers[target] = res || { ok: false, members: [], error: _([{kind: 'en', text: "Failed to read module members"}, {kind: 'zh_cn', text: "读取模块成员失败"}]) };
     delete state.moduleFetching[target];
     state.hintAwaiting = false;
     var ws = state.moduleWaiters[target] || [];
@@ -1027,7 +1118,7 @@
       bcall('get_module_members', target).then(function (res) {
         finishModuleFetch(target, res);
       }).catch(function (err) {
-        finishModuleFetch(target, { ok: false, members: [], error: String(err || '读取模块成员失败') });
+        finishModuleFetch(target, { ok: false, members: [], error: String(err || _([{kind: 'en', text: "Failed to read module members"}, {kind: 'zh_cn', text: "读取模块成员失败"}])) });
       });
     }
     return null;
@@ -1242,7 +1333,7 @@
       else if (nameLow.indexOf(prefixLow) === 0) score = 0;
       else if (nameLow.indexOf(prefixLow) >= 0) score = 2;
       else return;
-      listTop.push({ score: score, name: nameLow, item: makeHintItem(u.name, u.summary || '我的函数', u.name, '') });
+      listTop.push({ score: score, name: nameLow, item: makeHintItem(u.name, u.summary || _([{kind: 'en', text: "My Functions"}, {kind: 'zh_cn', text: "我的函数"}]), u.name, '') });
     });
     // 导入绑定的名称（import xxx as yyy / from pkg import name as yyy）
     Object.keys(state.importAliases).forEach(function (bind) {
@@ -1255,9 +1346,9 @@
       else return;
       var known = state.funcByName[target];
       if (known) {
-        listTop.push({ score: score, name: low, item: makeHintItem(bind, known.title || '', target, '函数') });
+        listTop.push({ score: score, name: low, item: makeHintItem(bind, known.title || '', target, _([{kind: 'en', text: "Function"}, {kind: 'zh_cn', text: "函数"}])) });
       } else {
-        listTop.push({ score: score, name: low, item: makeHintItem(bind, target, '', '导入') });
+        listTop.push({ score: score, name: low, item: makeHintItem(bind, target, '', _([{kind: 'en', text: "Import"}, {kind: 'zh_cn', text: "导入"}])) });
       }
     });
     // 当前脚本里的顶层 def / class
@@ -1268,14 +1359,14 @@
       else if (low.indexOf(prefixLow) === 0) score = 0;
       else if (low.indexOf(prefixLow) >= 0) score = 2;
       else return;
-      listTop.push({ score: score, name: low, item: makeHintItem(name, '当前脚本', '', state.localDefKinds[name] || '') });
+      listTop.push({ score: score, name: low, item: makeHintItem(name, _([{kind: 'en', text: "Current script"}, {kind: 'zh_cn', text: "当前脚本"}]), '', state.localDefKinds[name] || '') });
     });
     // from pkg import * 导入的成员
     state.starImports.forEach(function (pkg) {
       var members = [];
       if (state.groupsById[pkg]) {
         state.groupsById[pkg].functions.forEach(function (f) {
-          members.push({ name: f.member, summary: f.title || '', kind: '函数' });
+          members.push({ name: f.member, summary: f.title || '', kind: _([{kind: 'en', text: "Function"}, {kind: 'zh_cn', text: "函数"}]) });
         });
       } else {
         var res = state.moduleMembers[pkg];
@@ -1297,7 +1388,7 @@
     if (prefixLow) {
       PY_KEYWORDS.forEach(function (kw) {
         if (kw.toLowerCase().indexOf(prefixLow) === 0) {
-          listTop.push({ score: 4, name: kw, item: makeHintItem(kw, '', '', '关键字') });
+          listTop.push({ score: 4, name: kw, item: makeHintItem(kw, '', '', _([{kind: 'en', text: "Keyword"}, {kind: 'zh_cn', text: "关键字"}])) });
         }
       });
     }
@@ -1394,7 +1485,7 @@
     var head = el('div', 'dp-head');
     head.appendChild(el('span', 'dp-title', doc.title || doc.name));
     if (doc.group_title) head.appendChild(el('span', 'dp-group', doc.group_title));
-    if (doc.modifies) head.appendChild(el('span', 'dp-warn', '⚠ 会修改书籍'));
+    if (doc.modifies) head.appendChild(el('span', 'dp-warn', _([{kind: 'en', text: "⚠ Will modify the book"}, {kind: 'zh_cn', text: "⚠ 会修改书籍"}])));
     popup.appendChild(head);
     popup.appendChild(el('div', 'dp-sig', doc.signature || ''));
     popup.appendChild(el('div', 'dp-summary', doc.summary || ''));
@@ -1437,11 +1528,11 @@
     state.running = flag;
     var b = $('btn-run');
     b.disabled = flag;
-    b.textContent = flag ? '运行中…' : '▶ 运行';
+    b.textContent = flag ? _([{kind: 'en', text: "Running…"}, {kind: 'zh_cn', text: "运行中…"}]) : _([{kind: 'en', text: "▶ run"}, {kind: 'zh_cn', text: "▶ 运行"}]);
   }
 
   function runScript() {
-    if (!state.bridge) { showToast('后端尚未连接'); return; }
+    if (!state.bridge) { showToast(_([{kind: 'en', text: "Backend not connected yet"}, {kind: 'zh_cn', text: "后端尚未连接"}])); return; }
     if (state.running) return;
     var code = state.cm.getValue();
     state.runSeq += 1;
@@ -1449,7 +1540,7 @@
     setRunning(true);
     var info = $('console-info');
     info.className = 'console-info';
-    info.textContent = '运行中…';
+    info.textContent = _([{kind: 'en', text: "Running…"}, {kind: 'zh_cn', text: "运行中…"}]);
     bcall('run_code', code, state.currentRunId).catch(function (e) {
       onRunFinished({ id: state.currentRunId, ok: false, stdout: '', result: '', error: String(e), traceback: '', duration: 0, warnings: [] });
     });
@@ -1462,7 +1553,7 @@
 
     var out = payload.stdout || '';
     if (payload.warnings && payload.warnings.length) {
-      var ws = payload.warnings.map(function (w) { return '[提示] ' + w; }).join('\n');
+      var ws = payload.warnings.map(function (w) { return _([{kind: 'en', text: "[Tip] "}, {kind: 'zh_cn', text: "[提示] "}]) + w; }).join('\n');
       out = out ? (out + (out.slice(-1) === '\n' ? '' : '\n') + ws) : ws;
     }
     $('console-out').textContent = out;
@@ -1483,16 +1574,16 @@
     // 标签上的错误/结果徽标
     var errTab = document.querySelector('.ctab[data-tab="error"]');
     var resTab = document.querySelector('.ctab[data-tab="result"]');
-    errTab.textContent = '错误';
-    resTab.textContent = '结果';
+    errTab.textContent = _([{kind: 'en', text: "Error"}, {kind: 'zh_cn', text: "错误"}]);
+    resTab.textContent = _([{kind: 'en', text: "Result"}, {kind: 'zh_cn', text: "结果"}]);
     if (!payload.ok) {
       info.className = 'console-info fail';
-      info.textContent = (payload.stopped ? '⏹ 调试已停止' : '✗ 执行失败') + dur;
+      info.textContent = (payload.stopped ? _([{kind: 'en', text: "⏹ debugging stopped"}, {kind: 'zh_cn', text: "⏹ 调试已停止"}]) : _([{kind: 'en', text: "✗ Execution failed"}, {kind: 'zh_cn', text: "✗ 执行失败"}])) + dur;
       if (errText && !payload.stopped) errTab.appendChild(el('span', 'ctab-badge', '!'));
       if (!payload.stopped) switchConsoleTab('error');
     } else {
       info.className = 'console-info ok';
-      info.textContent = '✓ 执行成功' + dur;
+      info.textContent = _([{kind: 'en', text: "✓ Execution successful"}, {kind: 'zh_cn', text: "✓ 执行成功"}]) + dur;
       if (payload.result) resTab.appendChild(el('span', 'ctab-badge', '•'));
       if (payload.result) switchConsoleTab('result');
       else switchConsoleTab('out');
@@ -1509,22 +1600,22 @@
 
   /* ======================== 元素审查 ======================== */
   function startPick() {
-    if (!state.bridge) { showToast('后端尚未连接'); return; }
+    if (!state.bridge) { showToast(_([{kind: 'en', text: "Backend not connected yet"}, {kind: 'zh_cn', text: "后端尚未连接"}])); return; }
     if (state.picking) return;
     state.picking = true;
     $('pick-bar').classList.remove('hidden');
     $('btn-pick').classList.add('active');
-    $('pick-bar').querySelector('.pick-text').textContent = '正在拾取 bookedit 中的控件…… 将鼠标移到目标控件上并单击；按 Esc 或点击「取消」退出';
+    $('pick-bar').querySelector('.pick-text').textContent = _([{kind: 'en', text: "Picking up controls in bookedit... Move the mouse over the target control and click; press Esc or click \"Cancel\" to exit"}, {kind: 'zh_cn', text: "正在拾取 bookedit 中的控件…… 将鼠标移到目标控件上并单击；按 Esc 或点击「取消」退出"}]);
     bcall('start_pick').then(function (res) {
       if (res && res.ok === false) {
         state.picking = false;
         hidePickBar();
-        showToast('无法开始拾取：' + (res.error || '未知错误'));
+        showToast(_([{kind: 'en', text: "Cannot start picking:"}, {kind: 'zh_cn', text: "无法开始拾取："}]) + (res.error || _([{kind: 'en', text: "Unknown error"}, {kind: 'zh_cn', text: "未知错误"}])));
       }
     }).catch(function (e) {
       state.picking = false;
       hidePickBar();
-      showToast('无法开始拾取：' + e);
+      showToast(_([{kind: 'en', text: "Cannot start picking:"}, {kind: 'zh_cn', text: "无法开始拾取："}]) + e);
     });
   }
 
@@ -1541,11 +1632,11 @@
   function onPickHover(payload) {
     if (!state.picking || !payload || !payload.element) return;
     var e = payload.element;
-    var text = '悬停：' + e['class'];
+    var text = _([{kind: 'en', text: "Hover:"}, {kind: 'zh_cn', text: "悬停："}]) + e['class'];
     if (e.text) text += '  「' + String(e.text).slice(0, 30) + '」';
     text += '  →  ' + e.selector;
     var node = $('pick-bar').querySelector('.pick-text');
-    if (node) node.textContent = text + '   （单击选中，Esc 或右键取消）';
+    if (node) node.textContent = text + _([{kind: 'en', text: "   (Click to select, Esc or right-click to cancel)"}, {kind: 'zh_cn', text: "   （单击选中，Esc 或右键取消）"}]);
   }
 
   function onPickFinished(payload) {
@@ -1571,17 +1662,17 @@
       grid.appendChild(el('span', 'k', k));
       grid.appendChild(el('span', 'v' + (hl ? ' hl' : ''), String(v)));
     }
-    row('类名', e['class'], true);
-    row('对象名', e.objectName);
-    row('文本', e.text);
-    row('当前值', e.value);
-    row('提示', e.tooltip);
-    row('窗口', e.window);
-    row('类型', e.kind);
-    if (e.action) row('动作', 'sid=' + (e.action.sid || '') + '  文本=' + (e.action.text || ''));
-    row('几何', e.geometry ? e.geometry.join(', ') : '');
-    row('状态', (e.enabled ? '可用' : '已禁用') + ' / ' + (e.visible ? '可见' : '不可见'));
-    row('路径', e.path);
+    row(_([{kind: 'en', text: "Class name"}, {kind: 'zh_cn', text: "类名"}]), e['class'], true);
+    row(_([{kind: 'en', text: "Object name"}, {kind: 'zh_cn', text: "对象名"}]), e.objectName);
+    row(_([{kind: 'en', text: "Text"}, {kind: 'zh_cn', text: "文本"}]), e.text);
+    row(_([{kind: 'en', text: "Current value"}, {kind: 'zh_cn', text: "当前值"}]), e.value);
+    row(_([{kind: 'en', text: "Prompt."}, {kind: 'zh_cn', text: "提示"}]), e.tooltip);
+    row(_([{kind: 'en', text: "Window"}, {kind: 'zh_cn', text: "窗口"}]), e.window);
+    row(_([{kind: 'en', text: "Type"}, {kind: 'zh_cn', text: "类型"}]), e.kind);
+    if (e.action) row(_([{kind: 'en', text: "Action"}, {kind: 'zh_cn', text: "动作"}]), 'sid=' + (e.action.sid || '') + _([{kind: 'en', text: "  Text="}, {kind: 'zh_cn', text: "  文本="}]) + (e.action.text || ''));
+    row(_([{kind: 'en', text: "Geometry"}, {kind: 'zh_cn', text: "几何"}]), e.geometry ? e.geometry.join(', ') : '');
+    row(_([{kind: 'en', text: "Status"}, {kind: 'zh_cn', text: "状态"}]), (e.enabled ? _([{kind: 'en', text: "Available"}, {kind: 'zh_cn', text: "可用"}]) : _([{kind: 'en', text: "Disabled"}, {kind: 'zh_cn', text: "已禁用"}])) + ' / ' + (e.visible ? _([{kind: 'en', text: "Visible"}, {kind: 'zh_cn', text: "可见"}]) : _([{kind: 'en', text: "Invisible"}, {kind: 'zh_cn', text: "不可见"}])));
+    row(_([{kind: 'en', text: "Path"}, {kind: 'zh_cn', text: "路径"}]), e.path);
 
     $('ip-selector').value = e.selector || '';
 
@@ -1589,7 +1680,7 @@
     clear(chips);
     (e.selectors || []).forEach(function (s) {
       var chip = el('span', 'ip-chip' + (s.selector === e.selector ? ' active' : ''), s.label + '：' + s.selector);
-      chip.title = '使用该选择器';
+      chip.title = _([{kind: 'en', text: "Use this selector"}, {kind: 'zh_cn', text: "使用该选择器"}]);
       chip.addEventListener('click', function () {
         $('ip-selector').value = s.selector;
         var all = chips.querySelectorAll('.ip-chip');
@@ -1624,7 +1715,7 @@
     }
     argField.classList.remove('hidden');
     if (action === 'send_key') {
-      argInput.placeholder = '按键序列，例如 Ctrl+S';
+      argInput.placeholder = _([{kind: 'en', text: "Key sequence, e.g., Ctrl+S"}, {kind: 'zh_cn', text: "按键序列，例如 Ctrl+S"}]);
       keyChips.classList.remove('hidden');
       ['Ctrl+S', 'Ctrl+Z', 'Ctrl+Y', 'Ctrl+F', 'Ctrl+T', 'F5', 'F7', 'Alt+F7',
        'Return', 'Tab', 'Escape', 'Up', 'Down', 'Left', 'Right', 'Backspace', 'Delete'].forEach(function (k) {
@@ -1633,7 +1724,7 @@
         keyChips.appendChild(chip);
       });
     } else if (action === 'set_checked') {
-      argInput.placeholder = 'true 或 false';
+      argInput.placeholder = _([{kind: 'en', text: "true or false"}, {kind: 'zh_cn', text: "true 或 false"}]);
       keyChips.classList.remove('hidden');
       ['true', 'false'].forEach(function (k) {
         var chip = el('span', 'ip-chip', k);
@@ -1641,7 +1732,7 @@
         keyChips.appendChild(chip);
       });
     } else {
-      argInput.placeholder = action === 'set_text' ? '要设置的文本' : '要键入的文本';
+      argInput.placeholder = action === 'set_text' ? _([{kind: 'en', text: "Text to set"}, {kind: 'zh_cn', text: "要设置的文本"}]) : _([{kind: 'en', text: "Text to type"}, {kind: 'zh_cn', text: "要键入的文本"}]);
       keyChips.classList.add('hidden');
     }
   }
@@ -1656,10 +1747,10 @@
     var sel = $('ip-selector').value.trim();
     var action = $('ip-action').value;
     var arg = $('ip-arg').value;
-    if (!sel) { inspectResult('请输入选择器', false); return; }
+    if (!sel) { inspectResult(_([{kind: 'en', text: "Please enter a selector"}, {kind: 'zh_cn', text: "请输入选择器"}]), false); return; }
     bcall('do_action', sel, action, arg).then(function (res) {
-      if (res && res.ok) inspectResult('✓ ' + (res.detail || '已执行'), true);
-      else inspectResult('✗ ' + ((res && res.error) || '执行失败'), false);
+      if (res && res.ok) inspectResult('✓ ' + (res.detail || _([{kind: 'en', text: "Executed"}, {kind: 'zh_cn', text: "已执行"}])), true);
+      else inspectResult('✗ ' + ((res && res.error) || _([{kind: 'en', text: "Execution failed"}, {kind: 'zh_cn', text: "执行失败"}])), false);
     }).catch(function (e) {
       inspectResult('✗ ' + e, false);
     });
@@ -1669,7 +1760,7 @@
     var sel = $('ip-selector').value.trim();
     var action = $('ip-action').value;
     var arg = $('ip-arg').value;
-    if (!sel) { showToast('请先拾取控件或填写选择器'); return; }
+    if (!sel) { showToast(_([{kind: 'en', text: "Please pick a control or fill in the selector first"}, {kind: 'zh_cn', text: "请先拾取控件或填写选择器"}])); return; }
     var selLit = JSON.stringify(sel);
     var code;
     if (action === 'click') code = 'inspect.click(' + selLit + ')';
@@ -1684,7 +1775,7 @@
     else if (action === 'focus') code = 'inspect.focus(' + selLit + ')';
     else return;
     insertIntoEditor(code);
-    showToast('已插入代码到编辑器');
+    showToast(_([{kind: 'en', text: "Inserted code into editor"}, {kind: 'zh_cn', text: "已插入代码到编辑器"}]));
   }
 
   function closeInspect() {
@@ -1713,7 +1804,7 @@
     var errNode = $('modal-error');
     errNode.classList.add('hidden');
     errNode.textContent = '';
-    $('modal-ok').textContent = opts.okText || '确定';
+    $('modal-ok').textContent = opts.okText || _([{kind: 'en', text: "OK"}, {kind: 'zh_cn', text: "确定"}]);
     $('modal-ok').disabled = false;
     $('modal-mask').classList.remove('hidden');
     state.modal = { opts: opts, inputs: inputs };
@@ -1763,25 +1854,25 @@
 
   function newUserFunction() {
     openModal({
-      title: '新建用户函数',
+      title: _([{kind: 'en', text: "Create a new user function"}, {kind: 'zh_cn', text: "新建用户函数"}]),
       fields: [
-        { key: 'name', label: '函数名称', type: 'text', value: '', placeholder: '例如 my_helper',
-          hint: '只能包含字母、数字、下划线，且不能以数字开头；脚本中必须有同名顶层 def' },
-        { key: 'desc', label: '中文描述', type: 'textarea', value: '', placeholder: '这个函数做什么（会显示在函数库中）' }
+        { key: 'name', label: _([{kind: 'en', text: "Function Name"}, {kind: 'zh_cn', text: "函数名称"}]), type: 'text', value: '', placeholder: _([{kind: 'en', text: "For example, my_helper"}, {kind: 'zh_cn', text: "例如 my_helper"}]),
+          hint: _([{kind: 'en', text: "Can only contain letters, numbers, and underscores, and cannot start with a number; the script must have a top-level def with the same name"}, {kind: 'zh_cn', text: "只能包含字母、数字、下划线，且不能以数字开头；脚本中必须有同名顶层 def"}]) },
+        { key: 'desc', label: _([{kind: 'en', text: "Chinese description"}, {kind: 'zh_cn', text: "中文描述"}]), type: 'textarea', value: '', placeholder: _([{kind: 'en', text: "What this function does (will appear in the function library)"}, {kind: 'zh_cn', text: "这个函数做什么（会显示在函数库中）"}]) }
       ],
-      okText: '创建',
+      okText: _([{kind: 'en', text: "Create"}, {kind: 'zh_cn', text: "创建"}]),
       onOk: function (vals) {
         var name = vals.name.trim();
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || name.indexOf('__') === 0) {
-          return '函数名不合法：只能包含字母、数字、下划线，不能以数字或双下划线开头';
+          return _([{kind: 'en', text: "Invalid function name: can only contain letters, numbers, and underscores, cannot start with a number or double underscore."}, {kind: 'zh_cn', text: "函数名不合法：只能包含字母、数字、下划线，不能以数字或双下划线开头"}]);
         }
         if (state.userNames[name]) {
-          return '已存在同名用户函数：' + name + '（可在左侧「我的函数」中点击 ✎ 编辑它）';
+          return _([{kind: 'en', text: "A user function with the same name already exists:"}, {kind: 'zh_cn', text: "已存在同名用户函数："}]) + name + _([{kind: 'en', text: "(Can click ✎ to edit it in \"My Functions\" on the left)"}, {kind: 'zh_cn', text: "（可在左侧「我的函数」中点击 ✎ 编辑它）"}]);
         }
-        var desc = vals.desc.trim() || '用户自定义函数';
+        var desc = vals.desc.trim() || _([{kind: 'en', text: "User-defined function."}, {kind: 'zh_cn', text: "用户自定义函数"}]);
         var tpl = 'def ' + name + '(*args, **kwargs):\n' +
           '    """' + desc.replace(/"""/g, '\'\'\'') + '"""\n' +
-          '    # 在这里编写你的函数（可直接调用 book / files / editor / ui / inspect / preview / toc / check / polish / text / app 下的函数）\n' +
+          _([{kind: 'en', text: "    # Write your functions here (you can directly call functions under book / files / editor / ui / inspect / preview / toc / check / polish / text / html / app)\n"}, {kind: 'zh_cn', text: "    # 在这里编写你的函数（可直接调用 book / files / editor / ui / inspect / preview / toc / check / polish / text / html / app 下的函数）\n"}]) +
           '    return None\n';
         state.cm.setValue(tpl);
         state.cm.clearHistory();
@@ -1789,7 +1880,7 @@
         setScriptName(name + '.py');
         markModified(false);
         saveScriptSoon();
-        showToast('已载入模板：写完函数后点击「把当前脚本存为我的函数」');
+        showToast(_([{kind: 'en', text: "Template loaded: After finishing the function, click 'Save Current Script as My Function'"}, {kind: 'zh_cn', text: "已载入模板：写完函数后点击「把当前脚本存为我的函数」"}]));
         return null;
       }
     });
@@ -1797,32 +1888,32 @@
 
   function saveCurrentAsFunction() {
     var code = state.cm.getValue();
-    if (!code.trim()) { showToast('编辑器里没有脚本内容'); return; }
+    if (!code.trim()) { showToast(_([{kind: 'en', text: "No script content in the editor"}, {kind: 'zh_cn', text: "编辑器里没有脚本内容"}])); return; }
     var m = /^def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/m.exec(code);
     var suggested = m ? m[1] : '';
     var currentName = ($('script-name').textContent || '').replace(/\.py$/, '');
     if (!suggested && /^[A-Za-z_][A-Za-z0-9_]*$/.test(currentName)) suggested = currentName;
 
     openModal({
-      title: '保存为我的函数',
+      title: _([{kind: 'en', text: "Save as my function"}, {kind: 'zh_cn', text: "保存为我的函数"}]),
       fields: [
-        { key: 'name', label: '函数名称', type: 'text', value: suggested, placeholder: '例如 my_helper',
-          hint: '用户函数的名称；脚本中必须包含同名顶层 def（否则保存后无法在脚本中直接调用）' },
-        { key: 'desc', label: '中文描述', type: 'textarea', value: '', placeholder: '这个函数做什么（会显示在函数库中）' }
+        { key: 'name', label: _([{kind: 'en', text: "Function Name"}, {kind: 'zh_cn', text: "函数名称"}]), type: 'text', value: suggested, placeholder: _([{kind: 'en', text: "For example, my_helper"}, {kind: 'zh_cn', text: "例如 my_helper"}]),
+          hint: _([{kind: 'en', text: "Name of the user function; the script must include a top-level def with the same name (otherwise, after saving it cannot be directly called in the script)."}, {kind: 'zh_cn', text: "用户函数的名称；脚本中必须包含同名顶层 def（否则保存后无法在脚本中直接调用）"}]) },
+        { key: 'desc', label: _([{kind: 'en', text: "Chinese description"}, {kind: 'zh_cn', text: "中文描述"}]), type: 'textarea', value: '', placeholder: _([{kind: 'en', text: "What this function does (will appear in the function library)"}, {kind: 'zh_cn', text: "这个函数做什么（会显示在函数库中）"}]) }
       ],
-      okText: '保存',
+      okText: _([{kind: 'en', text: "Save"}, {kind: 'zh_cn', text: "保存"}]),
       onOk: function (vals) {
         var name = vals.name.trim();
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || name.indexOf('__') === 0) {
-          return '函数名不合法：只能包含字母、数字、下划线，不能以数字或双下划线开头';
+          return _([{kind: 'en', text: "Invalid function name: can only contain letters, numbers, and underscores, cannot start with a number or double underscore."}, {kind: 'zh_cn', text: "函数名不合法：只能包含字母、数字、下划线，不能以数字或双下划线开头"}]);
         }
         var desc = vals.desc.trim();
         return bcall('save_user_function', name, code, desc).then(function (res) {
-          if (!res || !res.ok) return (res && res.error) || '保存失败';
+          if (!res || !res.ok) return (res && res.error) || _([{kind: 'en', text: "Save failed"}, {kind: 'zh_cn', text: "保存失败"}]);
           return refreshCatalog().then(function () {
             setScriptName(name + '.py');
             markModified(false);
-            showToast(res.warning ? ('已保存，但：' + res.warning) : '已保存到「我的函数」', res.warning ? 'warn' : '');
+            showToast(res.warning ? (_([{kind: 'en', text: "Saved, but:"}, {kind: 'zh_cn', text: "已保存，但："}]) + res.warning) : _([{kind: 'en', text: "Saved to 'My Functions'"}, {kind: 'zh_cn', text: "已保存到「我的函数」"}]), res.warning ? 'warn' : '');
             return null;
           });
         });
@@ -1832,27 +1923,27 @@
 
   function editUserFunction(name) {
     bcall('read_user_function', name).then(function (res) {
-      if (!res || !res.ok) { showToast('读取失败：' + ((res && res.error) || '')); return; }
+      if (!res || !res.ok) { showToast(_([{kind: 'en', text: "Read failed:"}, {kind: 'zh_cn', text: "读取失败："}]) + ((res && res.error) || '')); return; }
       state.cm.setValue(res.code);
       state.cm.clearHistory();
       state.currentPath = '';
       setScriptName(name + '.py');
       markModified(false);
       saveScriptSoon();
-      showToast('已载入用户函数 ' + name + '，修改后点击「存为我的函数」覆盖保存');
+      showToast(_([{kind: 'en', text: "User function loaded "}, {kind: 'zh_cn', text: "已载入用户函数 "}]) + name + _([{kind: 'en', text: "After modification, click \"Save as My Function\" to overwrite"}, {kind: 'zh_cn', text: "，修改后点击「存为我的函数」覆盖保存"}]));
     });
   }
 
   function deleteUserFunction(name) {
     openModal({
-      title: '删除用户函数',
+      title: _([{kind: 'en', text: "Delete user function"}, {kind: 'zh_cn', text: "删除用户函数"}]),
       fields: [],
-      okText: '删除',
+      okText: _([{kind: 'en', text: "Delete"}, {kind: 'zh_cn', text: "删除"}]),
       onOk: function () {
         return bcall('delete_user_function', name).then(function (res) {
-          if (!res || !res.ok) return (res && res.error) || '删除失败';
+          if (!res || !res.ok) return (res && res.error) || _([{kind: 'en', text: "Deletion failed"}, {kind: 'zh_cn', text: "删除失败"}]);
           return refreshCatalog().then(function () {
-            showToast('已删除用户函数 ' + name);
+            showToast(_([{kind: 'en', text: "Deleted user function "}, {kind: 'zh_cn', text: "已删除用户函数 "}]) + name);
             return null;
           });
         });
@@ -1860,7 +1951,7 @@
     });
     // 在字段区显示提示文字
     var fieldsRoot = $('modal-fields');
-    fieldsRoot.appendChild(el('div', 'doc-details', '确定要删除用户函数「' + name + '」吗？此操作不可撤销。'));
+    fieldsRoot.appendChild(el('div', 'doc-details', _([{kind: 'en', text: "Are you sure you want to delete the user function '"}, {kind: 'zh_cn', text: "确定要删除用户函数「"}]) + name + _([{kind: 'en', text: "\"? This action cannot be undone."}, {kind: 'zh_cn', text: "」吗？此操作不可撤销。"}])));
   }
 
   /* ======================== 示例 ======================== */
@@ -1875,7 +1966,7 @@
     var menu = $('samples-menu');
     clear(menu);
     if (!state.samples.length) {
-      menu.appendChild(el('div', 'menu-item', '（无示例）'));
+      menu.appendChild(el('div', 'menu-item', _([{kind: 'en', text: "(No example)"}, {kind: 'zh_cn', text: "（无示例）"}])));
       return;
     }
     state.samples.forEach(function (s) {
@@ -1884,7 +1975,7 @@
       if (s.description) item.appendChild(el('div', 'mi-desc', s.description));
       item.addEventListener('click', function () {
         menu.classList.add('hidden');
-        applyLoadedScript(s.code || '', '示例：' + (s.title || s.id), '');
+        applyLoadedScript(s.code || '', _([{kind: 'en', text: "Example:"}, {kind: 'zh_cn', text: "示例："}]) + (s.title || s.id), '');
         state.cm.focus();
       });
       menu.appendChild(item);
@@ -1901,14 +1992,14 @@
 
   function applyState(st) {
     if (!st) return;
-    $('st-book').textContent = st.book_open ? ('📖 ' + (st.book_title || '（未命名）')) : '未打开书籍';
-    $('st-file').textContent = st.current_file ? ('编辑: ' + st.current_file) : '';
+    $('st-book').textContent = st.book_open ? ('📖 ' + (st.book_title || _([{kind: 'en', text: "(Untitled)"}, {kind: 'zh_cn', text: "（未命名）"}]))) : _([{kind: 'en', text: "No book is open."}, {kind: 'zh_cn', text: "未打开书籍"}]);
+    $('st-file').textContent = st.current_file ? (_([{kind: 'en', text: "Edit: "}, {kind: 'zh_cn', text: "编辑: "}]) + st.current_file) : '';
     $('st-ver').textContent = st.calibre_version ? ('calibre ' + st.calibre_version) : '';
   }
 
   /* ======================== 新建脚本 ======================== */
   function newScript() {
-    applyLoadedScript('# 新脚本\n# Ctrl+Enter 运行；在左侧函数库中查看可用函数\n\n', '未命名脚本.py', '');
+    applyLoadedScript(_([{kind: 'en', text: "# New Script\n# Ctrl+Enter Run; view available functions in the function library on the left\n\n"}, {kind: 'zh_cn', text: "# 新脚本\n# Ctrl+Enter 运行；在左侧函数库中查看可用函数\n\n"}]), _([{kind: 'en', text: "Untitled script.py"}, {kind: 'zh_cn', text: "未命名脚本.py"}]), '');
     state.cm.focus();
   }
 
@@ -1925,8 +2016,14 @@
     });
     $('btn-pick-cancel').addEventListener('click', cancelPick);
     $('btn-refresh').addEventListener('click', function () {
-      refreshCatalog().then(function () { showToast('函数库已刷新'); });
+      refreshCatalog().then(function () { showToast(_([{kind: 'en', text: "Function Library Refreshed"}, {kind: 'zh_cn', text: "函数库已刷新"}])); });
     });
+    if ($('btn-lang')) {
+      $('btn-lang').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        $('lang-menu').classList.toggle('hidden');
+      });
+    }
     $('btn-save-as-func').addEventListener('click', saveCurrentAsFunction);
     $('btn-clear-console').addEventListener('click', clearConsole);
 
@@ -1946,6 +2043,12 @@
       var menu = $('samples-menu');
       if (!menu.classList.contains('hidden') && !menu.contains(ev.target) && ev.target !== $('btn-samples')) {
         menu.classList.add('hidden');
+      }
+    });
+    document.addEventListener('click', function (ev) {
+      var lm = $('lang-menu');
+      if (lm && !lm.classList.contains('hidden') && !lm.contains(ev.target) && ev.target !== $('btn-lang')) {
+        lm.classList.add('hidden');
       }
     });
 
@@ -2007,10 +2110,15 @@
     initEditor();
     bindEvents();
     renderWelcome();
+    setScriptName(state.scriptName);
+    if (window.__ideI18n && window.__ideI18n.applyStaticI18n) {
+      try { window.__ideI18n.applyStaticI18n(document); } catch (e) { }
+    }
+    renderLanguagePicker();
     setLineWrapping(state.lineWrapping, true);
     state._charW = null;
     setIndentGuides(state.indentGuides, true);
-    setConnectionState('', '等待后端…');
+    setConnectionState('', _([{kind: 'en', text: "Waiting for the backend..."}, {kind: 'zh_cn', text: "等待后端…"}]));
     connectBridge();
     // 关闭窗口前尽量把会话写回后端（QWebChannel 调用与保存都是异步的，
     // 窗口只是隐藏不会销毁，事件循环仍会处理这些消息）

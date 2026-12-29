@@ -13,6 +13,7 @@ bookedit 的内部状态分散在若干全局变量/单例中：
 """
 
 from __future__ import absolute_import, division, print_function, unicode_literals
+from .i18n import _
 
 import os
 
@@ -60,14 +61,14 @@ def get_gui():
 def require_boss():
     boss = get_boss()
     if boss is None:
-        raise IdeError('未找到 bookedit 主窗口（IDE 必须在「编辑书籍」窗口中运行）')
+        raise IdeError(_([{'kind': 'en', 'text': 'Did not find bookedit main window (IDE must be running in the "Edit Book" window).'}, {'kind': 'zh_cn', 'text': '未找到 bookedit 主窗口（IDE 必须在「编辑书籍」窗口中运行）'}]))
     return boss
 
 
 def require_gui():
     gui = get_gui()
     if gui is None:
-        raise IdeError('未找到 bookedit 主窗口（IDE 必须在「编辑书籍」窗口中运行）')
+        raise IdeError(_([{'kind': 'en', 'text': 'Did not find bookedit main window (IDE must be running in the "Edit Book" window).'}, {'kind': 'zh_cn', 'text': '未找到 bookedit 主窗口（IDE 必须在「编辑书籍」窗口中运行）'}]))
     return gui
 
 
@@ -83,7 +84,7 @@ def get_container(required=True):
     except Exception:
         c = None
     if c is None and required:
-        raise IdeError('当前没有打开书籍，请先在「编辑书籍」中打开一本书')
+        raise IdeError(_([{'kind': 'en', 'text': "No book is currently open; please open a book first in 'Edit Book'."}, {'kind': 'zh_cn', 'text': '当前没有打开书籍，请先在「编辑书籍」中打开一本书'}]))
     return c
 
 
@@ -115,8 +116,8 @@ def get_editor(name=None, required=True):
         ed = eds.get(name)
     if ed is None and required:
         if name is None:
-            raise IdeError('当前没有在编辑器中打开任何文件，请先双击左侧文件列表中的文件')
-        raise IdeError('文件 %s 当前没有在编辑器中打开，请先调用 editor.open(%r)' % (name, name))
+            raise IdeError(_([{'kind': 'en', 'text': 'No file is currently open in the editor; please double-click a file in the file list on the left first.'}, {'kind': 'zh_cn', 'text': '当前没有在编辑器中打开任何文件，请先双击左侧文件列表中的文件'}]))
+        raise IdeError(_([{'kind': 'en', 'text': 'File %s is currently not open in the editor, please first call editor.open(%r)'}, {'kind': 'zh_cn', 'text': '文件 %s 当前没有在编辑器中打开，请先调用 editor.open(%r)'}]) % (name, name))
     return ed
 
 

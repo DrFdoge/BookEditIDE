@@ -16,48 +16,52 @@
   <header id="toolbar">
     <div class="brand">
       <span class="brand-title">BookEdit IDE</span>
-      <span class="brand-sub">calibre 电子书编辑器脚本工作台</span>
+      <span class="brand-sub" data-i18n="tx0">calibre 电子书编辑器脚本工作台</span>
     </div>
     <div class="tb-spacer"></div>
-    <button id="btn-run" class="btn primary" title="运行脚本 (Ctrl+Enter)">▶ 运行</button>
-    <button id="btn-new" class="btn" title="新建一个空白脚本">新建</button>
-    <button id="btn-open" class="btn" title="从本地文件打开脚本 (Ctrl+O)">📂 打开</button>
-    <button id="btn-save" class="btn" title="保存脚本到本地文件 (Ctrl+S)">💾 保存</button>
-    <button id="btn-wrap" class="btn" title="自动换行开关">↵ 自动换行</button>
-    <button id="btn-indent" class="btn" title="缩进参考线开关（在缩进处显示虚线）">≣ 缩进线</button>
+    <button id="btn-run" class="btn primary" title="运行脚本 (Ctrl+Enter)" data-i18n-title="at0" data-i18n="tx1">▶ 运行</button>
+    <button id="btn-new" class="btn" title="新建一个空白脚本" data-i18n-title="at1" data-i18n="tx2">新建</button>
+    <button id="btn-open" class="btn" title="从本地文件打开脚本 (Ctrl+O)" data-i18n-title="at2" data-i18n="tx3">📂 打开</button>
+    <button id="btn-save" class="btn" title="保存脚本到本地文件 (Ctrl+S)" data-i18n-title="at3" data-i18n="tx4">💾 保存</button>
+    <button id="btn-wrap" class="btn" title="自动换行开关" data-i18n-title="at4" data-i18n="tx5">↵ 自动换行</button>
+    <button id="btn-indent" class="btn" title="缩进参考线开关（在缩进处显示虚线）" data-i18n-title="at5" data-i18n="tx6">≣ 缩进线</button>
     <div class="menu-wrap">
-      <button id="btn-samples" class="btn" title="载入示例脚本">示例 ▾</button>
+      <button id="btn-samples" class="btn" title="载入示例脚本" data-i18n-title="at6" data-i18n="tx7">示例 ▾</button>
       <div id="samples-menu" class="menu hidden"></div>
     </div>
-    <button id="btn-pick" class="btn accent" title="进入元素审查模式：拾取 bookedit 的按钮/输入框/动作">☚ 审查元素</button>
-    <button id="btn-refresh" class="btn" title="刷新函数库列表">刷新</button>
+    <button id="btn-pick" class="btn accent" title="进入元素审查模式：拾取 bookedit 的按钮/输入框/动作" data-i18n-title="at7" data-i18n="tx8">☚ 审查元素</button>
+    <button id="btn-refresh" class="btn" title="刷新函数库列表" data-i18n-title="at8" data-i18n="tx9">刷新</button>
+    <div class="menu-wrap">
+      <button id="btn-lang" class="btn" title="切换界面语言">🌐 简体中文</button>
+      <div id="lang-menu" class="menu hidden"></div>
+    </div>
   </header>
 
   <!-- 拾取提示条 -->
   <div id="pick-bar" class="hidden">
     <span class="pick-dot"></span>
     <span class="pick-text">正在拾取 bookedit 中的控件…… 将鼠标移到目标控件上并单击；按 Esc 或点击「取消」退出</span>
-    <button id="btn-pick-cancel" class="btn tiny">取消</button>
+    <button id="btn-pick-cancel" class="btn tiny" data-i18n="tx11">取消</button>
   </div>
 
   <!-- 主体三栏 -->
   <div id="main">
     <aside id="sidebar">
       <div class="side-head">
-        <input id="func-search" type="text" placeholder="搜索函数（名称 / 中文说明）" spellcheck="false" autocomplete="off">
+        <input id="func-search" type="text" placeholder="搜索函数（名称 / 中文说明）" spellcheck="false" autocomplete="off" data-i18n-placeholder="at9">
       </div>
       <div id="func-tree" class="side-scroll"></div>
       <div class="side-foot">
-        <button id="btn-save-as-func" class="btn block" title="把当前编辑器里的脚本保存为「我的函数」">＋ 把当前脚本存为我的函数</button>
+        <button id="btn-save-as-func" class="btn block" title="把当前编辑器里的脚本保存为「我的函数」" data-i18n-title="at10" data-i18n="tx12">＋ 把当前脚本存为我的函数</button>
       </div>
     </aside>
 
     <section id="center">
       <div id="editor-header">
         <span id="script-name">未命名脚本.py</span>
-        <span id="script-modified" class="hidden" title="已修改">●</span>
+        <span id="script-modified" class="hidden" title="已修改" data-i18n-title="at11">●</span>
         <span class="edh-spacer"></span>
-        <span class="edh-tip">Ctrl+Enter 运行 · Ctrl+S 保存 · Ctrl+O 打开 · Ctrl+Space 补全</span>
+        <span class="edh-tip" data-i18n="tx14">Ctrl+Enter 运行 · Ctrl+S 保存 · Ctrl+O 打开 · Ctrl+Space 补全</span>
       </div>
       <div id="editor-wrap">
         <textarea id="code" spellcheck="false"></textarea>
@@ -65,12 +69,12 @@
       <div id="console">
         <div class="console-head">
           <div class="console-tabs">
-            <button class="ctab active" data-tab="out">输出</button>
-            <button class="ctab" data-tab="result">结果</button>
-            <button class="ctab" data-tab="error">错误</button>
+            <button class="ctab active" data-tab="out" data-i18n="tx15">输出</button>
+            <button class="ctab" data-tab="result" data-i18n="tx16">结果</button>
+            <button class="ctab" data-tab="error" data-i18n="tx17">错误</button>
           </div>
           <div class="console-info" id="console-info"></div>
-          <button id="btn-clear-console" class="btn tiny">清除</button>
+          <button id="btn-clear-console" class="btn tiny" data-i18n="tx18">清除</button>
         </div>
         <div class="console-body">
           <pre id="console-out" class="console-pane active"></pre>
@@ -98,39 +102,39 @@
 <!-- 元素审查面板 -->
 <div id="inspect-overlay" class="hidden">
   <div class="ip-header">
-    <span class="ip-title">🧭 元素审查</span>
+    <span class="ip-title" data-i18n="tx21">🧭 元素审查</span>
     <span class="ip-sub" id="ip-sub">拾取 bookedit 的控件并对其执行动作</span>
-    <button id="ip-close" class="btn tiny">关闭</button>
+    <button id="ip-close" class="btn tiny" data-i18n="tx23">关闭</button>
   </div>
   <div id="ip-body">
-    <div id="ip-empty">尚未拾取控件。点击顶部「审查元素」，然后在 bookedit 界面上单击目标控件。</div>
+    <div id="ip-empty" data-i18n="tx24">尚未拾取控件。点击顶部「审查元素」，然后在 bookedit 界面上单击目标控件。</div>
     <div id="ip-element" class="hidden">
       <div class="ip-grid" id="ip-grid"></div>
       <div class="ip-field">
-        <label>选择器</label>
+        <label data-i18n="tx25">选择器</label>
         <input id="ip-selector" type="text" spellcheck="false" autocomplete="off">
       </div>
       <div id="ip-selectors" class="ip-chips"></div>
       <div class="ip-field">
-        <label>动作</label>
+        <label data-i18n="tx26">动作</label>
         <select id="ip-action">
-          <option value="click">click — 点击 / 触发</option>
-          <option value="trigger">trigger — 触发动作 (QAction)</option>
-          <option value="set_text">set_text — 设置文本</option>
-          <option value="type_text">type_text — 模拟键入</option>
-          <option value="send_key">send_key — 发送按键</option>
-          <option value="set_checked">set_checked — 设置勾选</option>
-          <option value="focus">focus — 聚焦</option>
+          <option value="click" data-i18n="tx27">click — 点击 / 触发</option>
+          <option value="trigger" data-i18n="tx28">trigger — 触发动作 (QAction)</option>
+          <option value="set_text" data-i18n="tx29">set_text — 设置文本</option>
+          <option value="type_text" data-i18n="tx30">type_text — 模拟键入</option>
+          <option value="send_key" data-i18n="tx31">send_key — 发送按键</option>
+          <option value="set_checked" data-i18n="tx32">set_checked — 设置勾选</option>
+          <option value="focus" data-i18n="tx33">focus — 聚焦</option>
         </select>
       </div>
       <div class="ip-field" id="ip-arg-field">
-        <label>参数</label>
-        <input id="ip-arg" type="text" spellcheck="false" autocomplete="off" placeholder="动作参数">
+        <label data-i18n="tx34">参数</label>
+        <input id="ip-arg" type="text" spellcheck="false" autocomplete="off" placeholder="动作参数" data-i18n-placeholder="at12">
       </div>
       <div id="ip-key-chips" class="ip-chips hidden"></div>
       <div class="ip-buttons">
-        <button id="ip-run" class="btn primary">执行</button>
-        <button id="ip-insert" class="btn">插入代码到编辑器</button>
+        <button id="ip-run" class="btn primary" data-i18n="tx35">执行</button>
+        <button id="ip-insert" class="btn" data-i18n="tx36">插入代码到编辑器</button>
       </div>
       <div id="ip-result"></div>
     </div>
@@ -147,12 +151,13 @@
     <div id="modal-fields"></div>
     <div id="modal-error" class="hidden"></div>
     <div class="modal-buttons">
-      <button id="modal-cancel" class="btn">取消</button>
-      <button id="modal-ok" class="btn primary">确定</button>
+      <button id="modal-cancel" class="btn" data-i18n="tx11">取消</button>
+      <button id="modal-ok" class="btn primary" data-i18n="tx38">确定</button>
     </div>
   </div>
 </div>
 
+<script src="i18n.js"></script>
 <script src="qwebchannel.js"></script>
 <script src="codemirror/lib/codemirror.js"></script>
 <script src="codemirror/mode/python/python.js"></script>

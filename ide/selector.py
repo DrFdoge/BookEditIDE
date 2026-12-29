@@ -20,6 +20,7 @@
 """
 
 from __future__ import absolute_import, division, print_function, unicode_literals
+from .i18n import _
 
 import re
 
@@ -212,30 +213,30 @@ def selectors_for(obj):
         meta = action_meta(obj) or {}
         sid = meta.get('sid') or ''
         if sid:
-            ans.append({'label': '动作 ID（推荐）', 'selector': 'action:' + sid})
+            ans.append({'label': _([{'kind': 'en', 'text': 'Action ID (recommended)'}, {'kind': 'zh_cn', 'text': '动作 ID（推荐）'}]), 'selector': 'action:' + sid})
         text = meta.get('text') or ''
         if text:
-            ans.append({'label': '动作文本', 'selector': 'action:' + _sanitize_attr(text)})
+            ans.append({'label': _([{'kind': 'en', 'text': 'Action text'}, {'kind': 'zh_cn', 'text': '动作文本'}]), 'selector': 'action:' + _sanitize_attr(text)})
         if sid:
-            ans.append({'label': '对象名', 'selector': '#' + ('action-' + sid)})
-        ans.append({'label': '类名', 'selector': '.' + cls})
+            ans.append({'label': _([{'kind': 'en', 'text': 'Object name'}, {'kind': 'zh_cn', 'text': '对象名'}]), 'selector': '#' + ('action-' + sid)})
+        ans.append({'label': _([{'kind': 'en', 'text': 'Class name'}, {'kind': 'zh_cn', 'text': '类名'}]), 'selector': '.' + cls})
         return ans
 
     on = object_name(obj)
     if on:
-        ans.append({'label': '对象名（推荐）', 'selector': '#' + on})
+        ans.append({'label': _([{'kind': 'en', 'text': 'Object name (recommended)'}, {'kind': 'zh_cn', 'text': '对象名（推荐）'}]), 'selector': '#' + on})
     text = display_text(obj)
     if text and kind in ('button', 'check', 'other'):
-        ans.append({'label': '文本', 'selector': 'text:' + _sanitize_attr(text, 30)})
+        ans.append({'label': _([{'kind': 'en', 'text': 'Text'}, {'kind': 'zh_cn', 'text': '文本'}]), 'selector': 'text:' + _sanitize_attr(text, 30)})
     try:
         ph = obj.placeholderText() if hasattr(obj, 'placeholderText') else ''
     except Exception:
         ph = ''
     if ph:
-        ans.append({'label': '占位文本', 'selector': '%s[placeholder=%s]' % (cls, _sanitize_attr(ph, 30))})
+        ans.append({'label': _([{'kind': 'en', 'text': 'Placeholder text'}, {'kind': 'zh_cn', 'text': '占位文本'}]), 'selector': '%s[placeholder=%s]' % (cls, _sanitize_attr(ph, 30))})
     if on:
-        ans.append({'label': '类名 + 对象名', 'selector': '%s[objectName=%s]' % (cls, on)})
-    ans.append({'label': '类名', 'selector': '.' + cls})
+        ans.append({'label': _([{'kind': 'en', 'text': 'Class name   Object name'}, {'kind': 'zh_cn', 'text': '类名 + 对象名'}]), 'selector': '%s[objectName=%s]' % (cls, on)})
+    ans.append({'label': _([{'kind': 'en', 'text': 'Class name'}, {'kind': 'zh_cn', 'text': '类名'}]), 'selector': '.' + cls})
     return ans
 
 
@@ -512,7 +513,7 @@ def find(selector, required=False):
     matches = _query(selector)
     if not matches:
         if required:
-            raise IdeError('未找到匹配的控件：%s（可先用 ui.widgets() / ui.actions() 查看可用控件）' % selector)
+            raise IdeError(_([{'kind': 'en', 'text': 'No matching control found: %s (You can first use ui.widgets() / ui.actions() to view available controls)'}, {'kind': 'zh_cn', 'text': '未找到匹配的控件：%s（可先用 ui.widgets() / ui.actions() 查看可用控件）'}]) % selector)
         return None
     return matches[0]
 
@@ -535,7 +536,7 @@ def parse_key_sequence(keys):
     from . import qt_compat
     seq = QKeySequence(keys)
     if seq.isEmpty():
-        raise IdeError('无法识别的按键序列：%s（示例：Ctrl+S、F5、Return、Tab、Escape）' % keys)
+        raise IdeError(_([{'kind': 'en', 'text': 'Unrecognized key sequence: %s (examples: Ctrl+S, F5, Return, Tab, Escape)'}, {'kind': 'zh_cn', 'text': '无法识别的按键序列：%s（示例：Ctrl+S、F5、Return、Tab、Escape）'}]) % keys)
     # 取序列的第一个组合键
     combo = seq[0] if hasattr(seq, '__getitem__') else int(seq)
     return qt_compat.split_key_combination(combo)
@@ -553,25 +554,25 @@ def perform(obj, action='click', arg=None):
     q = _qwidgets()
     action = (action or 'click').lower()
     if obj is None:
-        raise IdeError('目标控件不存在')
+        raise IdeError(_([{'kind': 'en', 'text': 'Target control does not exist'}, {'kind': 'zh_cn', 'text': '目标控件不存在'}]))
 
     if not is_enabled(obj):
-        raise IdeError('控件当前处于禁用状态，无法执行 %s：%s' % (action, describe(obj)['selector']))
+        raise IdeError(_([{'kind': 'en', 'text': 'The control is currently disabled and cannot perform %s: %s.'}, {'kind': 'zh_cn', 'text': '控件当前处于禁用状态，无法执行 %s：%s'}]) % (action, describe(obj)['selector']))
 
     if action in ('click', 'trigger'):
         if _is_action(obj):
             if not obj.isEnabled():
-                raise IdeError('动作当前处于禁用状态，无法触发：%s' % (action_meta(obj) or {}).get('sid'))
+                raise IdeError(_([{'kind': 'en', 'text': 'The action is currently disabled and cannot be triggered: %s'}, {'kind': 'zh_cn', 'text': '动作当前处于禁用状态，无法触发：%s'}]) % (action_meta(obj) or {}).get('sid'))
             obj.trigger()
-            return '已触发动作 %s' % (action_meta(obj) or {}).get('sid')
+            return _([{'kind': 'en', 'text': 'Action %s triggered'}, {'kind': 'zh_cn', 'text': '已触发动作 %s'}]) % (action_meta(obj) or {}).get('sid')
         if isinstance(obj, q['QAbstractButton']):
             if action == 'click':
                 obj.click()
             else:
                 obj.click()
             QApplication.processEvents()
-            return '已点击 %s %r' % (type(obj).__name__, display_text(obj))
-        raise IdeError('%s 不是按钮或动作，无法执行 %s（可用动作：focus/set_text/type_text/send_key）' % (type(obj).__name__, action))
+            return _([{'kind': 'en', 'text': 'Clicked %s %r'}, {'kind': 'zh_cn', 'text': '已点击 %s %r'}]) % (type(obj).__name__, display_text(obj))
+        raise IdeError(_([{'kind': 'en', 'text': '%s Not a button or action, cannot perform %s (available actions: focus/set_text/type_text/send_key)'}, {'kind': 'zh_cn', 'text': '%s 不是按钮或动作，无法执行 %s（可用动作：focus/set_text/type_text/send_key）'}]) % (type(obj).__name__, action))
 
     if action == 'set_text':
         text = '' if arg is None else str(arg)
@@ -592,26 +593,26 @@ def perform(obj, action='click', arg=None):
         elif isinstance(obj, q['QDoubleSpinBox']):
             obj.setValue(float(text))
         else:
-            raise IdeError('%s 不支持设置文本（需要 QLineEdit/QTextEdit/QPlainTextEdit/QComboBox 等输入控件）' % type(obj).__name__)
+            raise IdeError(_([{'kind': 'en', 'text': '%s Setting text not supported (requires input widgets like QLineEdit/QTextEdit/QPlainTextEdit/QComboBox)'}, {'kind': 'zh_cn', 'text': '%s 不支持设置文本（需要 QLineEdit/QTextEdit/QPlainTextEdit/QComboBox 等输入控件）'}]) % type(obj).__name__)
         QApplication.processEvents()
-        return '已把 %s 的文本设置为 %r' % (type(obj).__name__, text[:60])
+        return _([{'kind': 'en', 'text': 'Set the text of %s to %r'}, {'kind': 'zh_cn', 'text': '已把 %s 的文本设置为 %r'}]) % (type(obj).__name__, text[:60])
 
     if action == 'type_text':
         text = '' if arg is None else str(arg)
         if not isinstance(obj, (q['QLineEdit'], q['QTextEdit'], q['QPlainTextEdit'])):
-            raise IdeError('%s 不是文本输入控件，无法模拟键入文本（可用 set_text 或先 focus）' % type(obj).__name__)
+            raise IdeError(_([{'kind': 'en', 'text': '%s Not a text input control, cannot simulate typing text (available: set_text or focus first)'}, {'kind': 'zh_cn', 'text': '%s 不是文本输入控件，无法模拟键入文本（可用 set_text 或先 focus）'}]) % type(obj).__name__)
         obj.setFocus()
         QApplication.processEvents()
         ok = qt_compat.simulate_key_clicks(obj, text)
         QApplication.processEvents()
         if not ok:
-            raise IdeError('无法向 %s 模拟键入文本（按键事件发送失败）' % type(obj).__name__)
-        return '已向 %s 键入 %d 个字符' % (type(obj).__name__, len(text))
+            raise IdeError(_([{'kind': 'en', 'text': 'Cannot simulate typing text to %s (key event sending failed)'}, {'kind': 'zh_cn', 'text': '无法向 %s 模拟键入文本（按键事件发送失败）'}]) % type(obj).__name__)
+        return _([{'kind': 'en', 'text': '%s: typed %d characters'}, {'kind': 'zh_cn', 'text': '已向 %s 键入 %d 个字符'}]) % (type(obj).__name__, len(text))
 
     if action == 'send_key':
         keys = str(arg or '')
         if not keys:
-            raise IdeError('send_key 需要按键序列参数，例如 "Ctrl+S"、"F5"、"Return"')
+            raise IdeError(_([{'kind': 'en', 'text': 'send_key requires a key sequence parameter, such as "Ctrl+S", "F5", "Return"'}, {'kind': 'zh_cn', 'text': 'send_key 需要按键序列参数，例如 "Ctrl+S"、"F5"、"Return"'}]))
         key, mods = parse_key_sequence(keys)
         target = None if _is_action(obj) else obj
         if target is not None and hasattr(target, 'setFocus') and not _is_action(obj):
@@ -625,34 +626,34 @@ def perform(obj, action='click', arg=None):
         if target is None:
             target = _primary_window()
         if target is None:
-            raise IdeError('找不到可以接收按键的窗口控件')
+            raise IdeError(_([{'kind': 'en', 'text': 'Cannot find a window control that can receive keystrokes'}, {'kind': 'zh_cn', 'text': '找不到可以接收按键的窗口控件'}]))
         QApplication.processEvents()
         ok = qt_compat.simulate_key_click(target, key, mods)
         QApplication.processEvents()
         if not ok:
-            raise IdeError('无法向 %s 发送按键 %s' % (type(target).__name__, keys))
-        return '已向 %s 发送按键 %s' % (type(target).__name__, keys)
+            raise IdeError(_([{'kind': 'en', 'text': 'Cannot send key %s to %s'}, {'kind': 'zh_cn', 'text': '无法向 %s 发送按键 %s'}]) % (type(target).__name__, keys))
+        return _([{'kind': 'en', 'text': 'Sent key %s to %s'}, {'kind': 'zh_cn', 'text': '已向 %s 发送按键 %s'}]) % (type(target).__name__, keys)
 
     if action == 'set_checked':
         if not isinstance(obj, q['QAbstractButton']):
-            raise IdeError('%s 不是可勾选控件（需要 QCheckBox/QRadioButton/QPushButton 等）' % type(obj).__name__)
+            raise IdeError(_([{'kind': 'en', 'text': '%s Not a checkable control (requires QCheckBox/QRadioButton/QPushButton, etc.)'}, {'kind': 'zh_cn', 'text': '%s 不是可勾选控件（需要 QCheckBox/QRadioButton/QPushButton 等）'}]) % type(obj).__name__)
         if not obj.isCheckable():
-            raise IdeError('%s 不支持勾选状态（isCheckable 为 False）' % type(obj).__name__)
+            raise IdeError(_([{'kind': 'en', 'text': '%s Checkable state not supported (isCheckable is False)'}, {'kind': 'zh_cn', 'text': '%s 不支持勾选状态（isCheckable 为 False）'}]) % type(obj).__name__)
         val = arg
         if isinstance(val, str):
             val = val.strip().lower() in ('1', 'true', 'yes', 'on', 'checked', '是', '真')
         obj.setChecked(bool(val))
         QApplication.processEvents()
-        return '已把 %s 的勾选状态设为 %s' % (type(obj).__name__, bool(val))
+        return _([{'kind': 'en', 'text': 'Set the checked state of %s to %s'}, {'kind': 'zh_cn', 'text': '已把 %s 的勾选状态设为 %s'}]) % (type(obj).__name__, bool(val))
 
     if action == 'focus':
         if _is_action(obj):
-            raise IdeError('QAction 不能获得焦点')
+            raise IdeError(_([{'kind': 'en', 'text': 'QAction cannot gain focus'}, {'kind': 'zh_cn', 'text': 'QAction 不能获得焦点'}]))
         obj.setFocus()
         QApplication.processEvents()
-        return '已让 %s 获得焦点' % type(obj).__name__
+        return _([{'kind': 'en', 'text': 'Focus has been given to %s'}, {'kind': 'zh_cn', 'text': '已让 %s 获得焦点'}]) % type(obj).__name__
 
-    raise IdeError('未知动作：%s（支持 click/trigger/set_text/type_text/send_key/set_checked/focus）' % action)
+    raise IdeError(_([{'kind': 'en', 'text': 'Unknown action: %s (supports click/trigger/set_text/type_text/send_key/set_checked/focus)'}, {'kind': 'zh_cn', 'text': '未知动作：%s（支持 click/trigger/set_text/type_text/send_key/set_checked/focus）'}]) % action)
 
 
 def visible_windows():

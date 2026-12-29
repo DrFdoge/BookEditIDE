@@ -6,7 +6,7 @@
 负责在一个受控的命名空间中执行用户脚本：
 
 1. 注入内置函数命名空间（book / files / editor / ui / inspect / preview /
-   toc / check / polish / text / app）以及所有「我的函数」（用户私有函数库）；
+   toc / check / polish / text / html / app）以及所有「我的函数」（用户私有函数库）；
 2. 捕获 ``print`` 的输出（stdout / stderr）；
 3. 如果脚本最后一个语句是表达式，单独求值并把结果作为「结果」返回
    （类似交互式 Python 提示符的行为）；
@@ -17,6 +17,7 @@
 """
 
 from __future__ import absolute_import, division, print_function, unicode_literals
+from .i18n import _
 
 import ast
 import io
@@ -100,17 +101,17 @@ def _format_exception(exc_info):
     if isinstance(value, runtime.IdeError):
         hint = str(value)
     elif isinstance(value, SyntaxError):
-        hint = '语法错误：第 %s 行 %s' % (value.lineno, value.msg)
+        hint = _([{'kind': 'en', 'text': 'Syntax Error: Line %s %s'}, {'kind': 'zh_cn', 'text': '语法错误：第 %s 行 %s'}]) % (value.lineno, value.msg)
     elif isinstance(value, NameError):
-        hint = '名称错误：%s（请检查函数名是否拼写正确、参数是否齐全）' % value
+        hint = _([{'kind': 'en', 'text': 'Name error: %s (please check if the function name is spelled correctly and if all parameters are provided)'}, {'kind': 'zh_cn', 'text': '名称错误：%s（请检查函数名是否拼写正确、参数是否齐全）'}]) % value
     elif isinstance(value, TypeError):
-        hint = '类型错误：%s（请检查参数个数和类型）' % value
+        hint = _([{'kind': 'en', 'text': 'Type error: %s (please check the number and type of parameters)'}, {'kind': 'zh_cn', 'text': '类型错误：%s（请检查参数个数和类型）'}]) % value
     elif isinstance(value, KeyError):
-        hint = '键不存在：%s' % value
+        hint = _([{'kind': 'en', 'text': 'Key does not exist: %s'}, {'kind': 'zh_cn', 'text': '键不存在：%s'}]) % value
     elif isinstance(value, AttributeError):
-        hint = '属性不存在：%s' % value
+        hint = _([{'kind': 'en', 'text': 'Attribute does not exist: %s'}, {'kind': 'zh_cn', 'text': '属性不存在：%s'}]) % value
     elif isinstance(value, FileNotFoundError):
-        hint = '文件不存在：%s' % value
+        hint = _([{'kind': 'en', 'text': 'File does not exist: %s'}, {'kind': 'zh_cn', 'text': '文件不存在：%s'}]) % value
     else:
         hint = '%s: %s' % (etype.__name__, value)
     return hint, tb_text
@@ -151,6 +152,7 @@ def execute(code, timeout_note=True):
         globals_dict['__name__'] = '__main__'
         globals_dict['__builtins__'] = __builtins__
         globals_dict['warn'] = warnings.add
+        globals_dict['_'] = _
 
         sys.stdout, sys.stderr = out, err
         try:
@@ -165,7 +167,7 @@ def execute(code, timeout_note=True):
                         result_repr = str(val)
         except SystemExit:
             # 用户脚本里调用 sys.exit 不应该退出整个编辑器
-            error = '脚本调用了 sys.exit()，已忽略退出请求'
+            error = _([{'kind': 'en', 'text': 'Script called sys.exit(), exit request ignored'}, {'kind': 'zh_cn', 'text': '脚本调用了 sys.exit()，已忽略退出请求'}])
             ok = False
         except BaseException:
             ok = False

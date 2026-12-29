@@ -13,6 +13,7 @@
 """
 
 from __future__ import absolute_import, division, print_function, unicode_literals
+from .i18n import _
 
 import io
 import json
@@ -53,7 +54,7 @@ def load_last_script():
     返回 ``{'ok': bool, 'code': str, 'name': str, 'line_wrapping': bool,
     'indent_guides': bool, 'path': str, 'saved': str}``；没有保存过时 ``ok=False``、``code=''``。
     """
-    default = {'ok': False, 'code': '', 'name': '未命名脚本.py',
+    default = {'ok': False, 'code': '', 'name': _([{'kind': 'en', 'text': 'Untitled script.py'}, {'kind': 'zh_cn', 'text': '未命名脚本.py'}]),
                'line_wrapping': True, 'indent_guides': True,
                'path': '', 'saved': ''}
     try:
@@ -64,7 +65,7 @@ def load_last_script():
             ans.update({
                 'ok': True,
                 'code': data.get('code') or '',
-                'name': data.get('name') or '未命名脚本.py',
+                'name': data.get('name') or _([{'kind': 'en', 'text': 'Untitled script.py'}, {'kind': 'zh_cn', 'text': '未命名脚本.py'}]),
                 'line_wrapping': bool(data.get('line_wrapping', True)),
                 'indent_guides': bool(data.get('indent_guides', True)),
                 'path': data.get('path') or '',
@@ -80,7 +81,7 @@ def save_last_script(code, name='', line_wrapping=True, path='', indent_guides=T
     """保存当前会话（原子写入：先写临时文件再替换，避免写一半损坏）。"""
     data = {
         'code': code or '',
-        'name': name or '未命名脚本.py',
+        'name': name or _([{'kind': 'en', 'text': 'Untitled script.py'}, {'kind': 'zh_cn', 'text': '未命名脚本.py'}]),
         'line_wrapping': bool(line_wrapping),
         'indent_guides': bool(indent_guides),
         'path': path or '',
@@ -110,9 +111,9 @@ def read_script_file(path):
     读取失败时返回 ``{'ok': False, 'error': '...'}``。
     """
     if not path:
-        return {'ok': False, 'error': '未指定脚本文件路径'}
+        return {'ok': False, 'error': _([{'kind': 'en', 'text': 'Script file path not specified'}, {'kind': 'zh_cn', 'text': '未指定脚本文件路径'}])}
     if not os.path.isfile(path):
-        return {'ok': False, 'error': '文件不存在：%s' % path}
+        return {'ok': False, 'error': _([{'kind': 'en', 'text': 'File does not exist: %s'}, {'kind': 'zh_cn', 'text': '文件不存在：%s'}]) % path}
     try:
         with io.open(path, 'r', encoding='utf-8-sig') as f:
             code = f.read()
@@ -121,9 +122,9 @@ def read_script_file(path):
             with io.open(path, 'r', encoding='gbk') as f:
                 code = f.read()
         except Exception as e:
-            return {'ok': False, 'error': '无法解码脚本文件（请使用 UTF-8 编码）：%s' % e}
+            return {'ok': False, 'error': _([{'kind': 'en', 'text': 'Cannot decode script file (please use UTF-8 encoding): %s'}, {'kind': 'zh_cn', 'text': '无法解码脚本文件（请使用 UTF-8 编码）：%s'}]) % e}
     except Exception as e:
-        return {'ok': False, 'error': '读取脚本文件失败：%s' % e}
+        return {'ok': False, 'error': _([{'kind': 'en', 'text': 'Failed to read script file: %s'}, {'kind': 'zh_cn', 'text': '读取脚本文件失败：%s'}]) % e}
     return {'ok': True, 'code': code, 'path': path, 'name': os.path.basename(path)}
 
 
@@ -133,7 +134,7 @@ def write_script_file(path, code):
     返回 ``{'ok': True, 'path': str, 'name': str}``。
     """
     if not path:
-        return {'ok': False, 'error': '未指定保存路径'}
+        return {'ok': False, 'error': _([{'kind': 'en', 'text': 'Save path not specified'}, {'kind': 'zh_cn', 'text': '未指定保存路径'}])}
     if not os.path.splitext(path)[1]:
         path = path + '.py'
     parent = os.path.dirname(os.path.abspath(path))
@@ -146,5 +147,5 @@ def write_script_file(path, code):
         with io.open(path, 'w', encoding='utf-8', newline='') as f:
             f.write(code or '')
     except Exception as e:
-        return {'ok': False, 'error': '保存脚本文件失败：%s' % e}
+        return {'ok': False, 'error': _([{'kind': 'en', 'text': 'Failed to save script file: %s'}, {'kind': 'zh_cn', 'text': '保存脚本文件失败：%s'}]) % e}
     return {'ok': True, 'path': path, 'name': os.path.basename(path)}

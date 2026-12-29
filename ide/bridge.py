@@ -26,6 +26,8 @@ JS <-> Python 桥接对象（QWebChannel）。
     import_script_dialog(cb)                -> 文件对话框选择并读取脚本文件
     export_script_dialog(code, name, cb)    -> 文件对话框保存脚本文件
     open_script_file(path, cb) / save_script_file(path, code, cb)
+    get_language(cb)                        -> 当前界面语言与可选语言列表 JSON
+    set_language(lang, cb)                  -> 切换界面语言，返回结果 JSON
 
 信号（Python 发给 JS）::
 
@@ -43,7 +45,8 @@ import traceback
 
 from .qt_compat import QFileDialog, QObject, QTimer, pyqtSignal, pyqtSlot
 
-from . import catalog, inspector, runtime, samples, scripts, selector, userscripts
+from . import catalog, i18n, inspector, runtime, samples, scripts, selector, userscripts
+from .i18n import _
 
 def _truthy(value):
     """把 JS 传来的 '1'/'0'/'true'/'false' 等统一转成 bool。"""
@@ -53,12 +56,23 @@ def _truthy(value):
         return False
     return str(value).strip().lower() in ('1', 'true', 'yes', 'on')
 
+def _localize(obj):
+    """递归把 LocalizedText 按当前界面语言转成普通字符串。"""
+    if isinstance(obj, i18n.LocalizedText):
+        return i18n.retranslate(obj)
+    if isinstance(obj, dict):
+        return {k: _localize(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_localize(v) for v in obj]
+    return obj
+
+
 def _dumps(obj):
     """把对象序列化为 JSON 字符串（中文不转义）。"""
     try:
-        return json.dumps(obj, ensure_ascii=False, default=str)
+        return json.dumps(_localize(obj), ensure_ascii=False, default=str)
     except Exception:
-        return json.dumps({'ok': False, 'error': '结果无法序列化为 JSON'})
+        return json.dumps({'ok': False, 'error': _([{'kind': 'en', 'text': 'Result cannot be serialized to JSON'}, {'kind': 'zh_cn', 'text': '结果无法序列化为 JSON'}])})
 
 class Bridge(QObject):
     """供前端调用的桥接对象。"""
@@ -82,6 +96,36 @@ class Bridge(QObject):
         except Exception:
             traceback.print_exc()
 
+    # ---- 界面语言 -------------------------------------------------------
+    @pyqtSlot(result=str)
+    def get_language(self):
+        """返回当前界面语言、可选语言列表与语言显示名。"""
+        try:
+            languages = []
+            for code in i18n.LANGUAGES:
+                languages.append({
+                    'kind': code,
+                    'name': i18n.LANGUAGE_NAMES.get(code, code),
+                })
+            return _dumps({
+                'ok': True,
+                'language': i18n.current_language(),
+                'languages': languages,
+            })
+        except Exception:
+            return _dumps({'ok': False, 'language': i18n.DEFAULT_LANGUAGE,
+                           'languages': [], 'error': traceback.format_exc()})
+
+    @pyqtSlot(str, result=str)
+    def set_language(self, lang):
+        """切换界面语言（立即生效并写入配置文件）。"""
+        try:
+            code = i18n.set_language(lang)
+            return _dumps({'ok': True, 'language': code})
+        except Exception:
+            return _dumps({'ok': False, 'language': i18n.current_language(),
+                           'error': traceback.format_exc()})
+
     # ---- 函数库 / 文档 -------------------------------------------------
     @pyqtSlot(result=str)
     def get_catalog(self):
@@ -98,7 +142,7 @@ class Bridge(QObject):
         try:
             return _dumps(catalog.get_doc(name))
         except Exception:
-            return _dumps({'error': '读取函数文档失败：' + traceback.format_exc()})
+            return _dumps({'error': _([{'kind': 'en', 'text': 'Failed to read function documentation:'}, {'kind': 'zh_cn', 'text': '读取函数文档失败：'}]) + traceback.format_exc()})
 
     @pyqtSlot(str, result=str)
     def get_module_members(self, name):
@@ -107,7 +151,7 @@ class Bridge(QObject):
             return _dumps(catalog.get_module_members(name))
         except Exception:
             return _dumps({'ok': False, 'name': name,
-                           'error': '读取模块成员失败：' + traceback.format_exc(),
+                           'error': _([{'kind': 'en', 'text': 'Failed to read module members:'}, {'kind': 'zh_cn', 'text': '读取模块成员失败：'}]) + traceback.format_exc(),
                            'members': []})
 
     # ---- 脚本执行 ------------------------------------------------------
@@ -120,7 +164,7 @@ class Bridge(QObject):
         except Exception:
             result = {
                 'ok': False, 'stdout': '', 'stderr': '',
-                'result': '', 'error': '执行引擎内部错误',
+                'result': '', 'error': _([{'kind': 'en', 'text': 'Internal error of the execution engine'}, {'kind': 'zh_cn', 'text': '执行引擎内部错误'}]),
                 'traceback': traceback.format_exc(), 'duration': 0.0,
                 'warnings': [],
             }
@@ -314,7 +358,7 @@ class Bridge(QObject):
         try:
             return _dumps(scripts.load_last_script())
         except Exception:
-            return _dumps({'ok': False, 'code': '', 'name': '未命名脚本.py',
+            return _dumps({'ok': False, 'code': '', 'name': _([{'kind': 'en', 'text': 'Untitled script.py'}, {'kind': 'zh_cn', 'text': '未命名脚本.py'}]),
                            'line_wrapping': True, 'path': '', 'saved': ''})
 
     @pyqtSlot(str, str, str, str, str, result=str)
@@ -339,8 +383,8 @@ class Bridge(QObject):
         """弹出文件对话框，读取用户选择的脚本文件。"""
         try:
             path, _selected = QFileDialog.getOpenFileName(
-                self.parent(), '导入脚本', self._dialog_dir(),
-                'Python 脚本 (*.py);;所有文件 (*)')
+                self.parent(), _([{'kind': 'en', 'text': 'Import script'}, {'kind': 'zh_cn', 'text': '导入脚本'}]), self._dialog_dir(),
+                _([{'kind': 'en', 'text': 'Python Script (*.py);;All Files (*)'}, {'kind': 'zh_cn', 'text': 'Python 脚本 (*.py);;所有文件 (*)'}]))
             if not path:
                 return _dumps({'ok': False, 'cancelled': True})
             res = scripts.read_script_file(path)
@@ -359,8 +403,8 @@ class Bridge(QObject):
                 name += '.py'
             initial = os.path.join(self._dialog_dir(), name)
             path, _selected = QFileDialog.getSaveFileName(
-                self.parent(), '保存脚本', initial,
-                'Python 脚本 (*.py);;所有文件 (*)')
+                self.parent(), _([{'kind': 'en', 'text': 'Save Script'}, {'kind': 'zh_cn', 'text': '保存脚本'}]), initial,
+                _([{'kind': 'en', 'text': 'Python Script (*.py);;All Files (*)'}, {'kind': 'zh_cn', 'text': 'Python 脚本 (*.py);;所有文件 (*)'}]))
             if not path:
                 return _dumps({'ok': False, 'cancelled': True})
             res = scripts.write_script_file(path, code or '')
