@@ -1,5 +1,7 @@
 # BookEdit IDE
 
+English version [README-en.md](README-en.md)
+
 calibre 自带图书编辑器 的**脚本运行插件**：运行在 bookedit 自带的 QtWebEngine 浏览器里，通过 QWebChannel 直接调用
 bookedit 本体的函数与界面控件。
 
