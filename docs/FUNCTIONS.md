@@ -816,10 +816,10 @@ files.write("OEBPS/ch1.xhtml", html)
 **签名**：
 
 ```python
-files.add(name: str, content: str | bytes = "", media_type: str = None, overwrite: bool = False) -> str
+files.add(name: str, content: str | bytes = "", media_type: str = None, overwrite: bool = False, opennewfile: bool = True) -> str
 ```
 
-**详细说明**：调用 bookedit 的容器添加文件接口：自动写入文件内容并在 OPF manifest 中登记；如果新文件是 HTML 文档，还会自动加入 spine（阅读顺序）末尾。文件已存在时会抛出错误，可传入 overwrite=True 覆盖已有文件。
+**详细说明**：调用 bookedit 的容器添加文件接口：自动写入文件内容并在 OPF manifest 中登记；如果新文件是 HTML 文档，还会自动设置 spine（阅读顺序），使新文件放置于上一个正在编辑的页面之后。最后将会自动打开新文件(opennewfile 选项默认打开)。文件已存在时会抛出错误，可传入 overwrite=True 覆盖已有文件。
 
 **参数**：
 
@@ -829,6 +829,7 @@ files.add(name: str, content: str | bytes = "", media_type: str = None, overwrit
 | `content` | `str \| bytes` | 否 | `` | 文件内容，默认空字符串。 |
 | `media_type` | `str` | 否 | — | MIME 类型，默认根据扩展名推断（.xhtml -> application/xhtml+xml）。 |
 | `overwrite` | `bool` | 否 | `False` | 文件已存在时是否覆盖。 |
+| `opennewfile` | `bool` | 否 | `True` | 是否在编辑器中打开新文件。 |
 
 **返回值**：`str` 实际添加（或覆盖）后的书内文件名。
 

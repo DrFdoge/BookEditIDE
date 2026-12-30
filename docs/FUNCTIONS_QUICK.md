@@ -55,7 +55,7 @@
 - `files.read(name: str) -> str` — 读取书内文本文件（HTML/CSS/OPF 等）的全部内容 | 入：name=书内文件名（支持规范名与大小写不敏感模糊匹配） | 出：文件文本（UTF-8）；编辑器中有未保存修改时读的是容器已提交的旧内容，最新文本用 editor.text()
 - `files.read_bytes(name: str) -> bytes` — 以二进制读取书内文件（图片、字体等，不做文本解码） | 入：name=书内文件名 | 出：文件的原始字节
 - `files.write(name: str, text: str) -> str` ⚠ — 用文本覆盖书内已存在的文本文件，并刷新文件列表/已打开编辑器/预览 | 入：name=书内文件名；text=新内容；写入前会自动把编辑器未提交的修改提交进容器；改后需 book.save() | 出：写入成功提示信息
-- `files.add(name: str, content: str | bytes = "", media_type: str = None, overwrite: bool = False) -> str` ⚠ — 添加新文件并自动写入内容、登记 OPF manifest（HTML 还会自动加入 spine 末尾） | 入：name=新文件书内名；content=文件内容，默认空字符串；media_type=MIME 类型，默认按扩展名推断（.xhtml→application/xhtml+xml）；overwrite=已存在时是否覆盖，默认 False；改后需 book.save() | 出：实际添加（或覆盖）后的书内文件名
+- `files.add(name: str, content: str | bytes = "", media_type: str = None, overwrite: bool = False, opennewfile: bool = True) -> str` ⚠ — 添加新文件并自动写入内容、登记 OPF manifest（HTML 自动设置 spine阅读顺序，使新文件放置于上一个正在编辑的页面之后） | 入：name=新文件书内名；content=文件内容，默认空字符串；media_type=MIME 类型，默认按扩展名推断（.xhtml→application/xhtml+xml）；overwrite=已存在时是否覆盖，默认 False；改后需 book.save();最后将会自动打开新文件(opennewfile 选项默认打开); | 出：实际添加（或覆盖）后的书内文件名
 - `files.delete(*names: str) -> list[str]` ⚠ — 删除一个或多个书内文件，同步移除 OPF manifest/spine 与目录引用并关闭已打开编辑器 | 入：names=要删除的书内文件名（可多个）；无法删除 OPF、NCX 等必须保留的文件；改后需 book.save() | 出：实际删除的文件名列表
 - `files.rename(old_name: str, new_name: str) -> str` ⚠ — 重命名书内文件并自动更新所有指向它的链接（href/src 等）及已打开编辑器名称 | 入：old_name=原书内文件名；new_name=新的书内文件名；改后需 book.save() | 出：新的书内文件名
 - `files.mime_type(name: str) -> str` — 返回书内文件的 MIME 类型 | 入：name=书内文件名 | 出：MIME 类型字符串，如 "application/xhtml+xml"

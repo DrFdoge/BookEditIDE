@@ -116,13 +116,14 @@ def files_write(name, text):
     'files.add', _([{'kind': 'en', 'text': 'Add new file'}, {'kind': 'zh_cn', 'text': '添加新文件'}]),
     _([{'kind': 'en', 'text': 'Add a new file to the book (HTML/CSS/images, etc.).'}, {'kind': 'zh_cn', 'text': '在书籍中添加一个新文件（HTML/CSS/图片等）。'}]),
     details=(
-        _([{'kind': 'en', 'text': 'Call the container add file interface of bookedit: automatically write the file content and register it in the OPF manifest; if the new file is an HTML document, it will also automatically be added to the end of the spine (reading order). An error will be thrown if the file already exists; you can pass overwrite=True to overwrite the existing file.'}, {'kind': 'zh_cn', 'text': '调用 bookedit 的容器添加文件接口：自动写入文件内容并在 OPF manifest 中登记；如果新文件是 HTML 文档，还会自动加入 spine（阅读顺序）末尾。文件已存在时会抛出错误，可传入 overwrite=True 覆盖已有文件。'}])),
-    signature='files.add(name: str, content: str | bytes = "", media_type: str = None, overwrite: bool = False) -> str',
+        _([{'kind': 'en', 'text': 'Use the container s file-adding interface in bookedit: it automatically writes the file content and registers it in the OPF manifest. If the new file is an HTML document, it will also automatically set the spine (reading order) so that the new file comes after the page currently being edited. Finally, the new file will be opened automatically (the opennewfile option opens it by default). If the file already exists, an error will be thrown, but you can pass overwrite=True to replace the existing file.'}, {'kind': 'zh_cn', 'text': '调用 bookedit 的容器添加文件接口：自动写入文件内容并在 OPF manifest 中登记；如果新文件是 HTML 文档，还会自动设置 spine（阅读顺序），使新文件放置于上一个正在编辑的页面之后。最后将会自动打开新文件(opennewfile 选项默认打开)。文件已存在时会抛出错误，可传入 overwrite=True 覆盖已有文件。'}])),
+    signature='files.add(name: str, content: str | bytes = "", media_type: str = None, overwrite: bool = False, opennewfile: bool = True) -> str',
     params=[
         Param('name', 'str', _([{'kind': 'en', 'text': 'The in-book name of the new file, e.g., "OEBPS/new_chapter.xhtml".'}, {'kind': 'zh_cn', 'text': '新文件的书内名称，例如 "OEBPS/new_chapter.xhtml"。'}])),
         Param('content', 'str | bytes', _([{'kind': 'en', 'text': 'File content, default empty string.'}, {'kind': 'zh_cn', 'text': '文件内容，默认空字符串。'}]), default='', required=False),
         Param('media_type', 'str', _([{'kind': 'en', 'text': 'MIME type, default inferred according to the extension (.xhtml -> application/xhtml xml).'}, {'kind': 'zh_cn', 'text': 'MIME 类型，默认根据扩展名推断（.xhtml -> application/xhtml+xml）。'}]), default=None, required=False),
         Param('overwrite', 'bool', _([{'kind': 'en', 'text': 'Whether to overwrite if file exists.'}, {'kind': 'zh_cn', 'text': '文件已存在时是否覆盖。'}]), default=False, required=False),
+        Param('opennewfile', 'bool', _([{'kind': 'en', 'text': 'Whether to Open a new file in the editor.'}, {'kind': 'zh_cn', 'text': '是否在编辑器打开新文件。'}]), default=True, required=False),
     ],
     returns=_([{'kind': 'en', 'text': 'The actual file name after adding (or overwriting) in the book.'}, {'kind': 'zh_cn', 'text': '实际添加（或覆盖）后的书内文件名。'}]),
     returns_type='str',
@@ -132,7 +133,7 @@ def files_write(name, text):
     keywords=('添加', '新建', 'add', '文件', 'media_type'),
 )
 
-def files_add(name, content='', media_type=None, overwrite=False):
+def files_add(name, content='', media_type=None, overwrite=False,opennewfile=True):
     boss = require_boss()
     c = require_container()
     name = runtime.normalize_name(name)
@@ -170,6 +171,8 @@ def files_add(name, content='', media_type=None, overwrite=False):
     c = require_container()
     if media_type and _update_manifest_media_type(c, added, media_type):
         runtime.sync_gui(boss)
+    if opennewfile:
+        boss.edit_file_requested(added)
     return added
 
 
