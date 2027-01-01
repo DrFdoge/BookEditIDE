@@ -171,10 +171,16 @@ def files_add(name, content='', media_type=None, overwrite=False,opennewfile=Tru
     c = require_container()
     if media_type and _update_manifest_media_type(c, added, media_type):
         runtime.sync_gui(boss)
-    if opennewfile:
+    if opennewfile and _is_html_name(added):
         boss.edit_file_requested(added)
     return added
 
+def _is_html_name(name):
+    """判断书内文件名是否以 .htm / .html / .xhtml 结尾（不区分大小写）。"""
+    if not name:
+        return False
+    low = str(name).lower()
+    return low.endswith(('.htm', '.html', '.xhtml'))
 
 def _update_manifest_media_type(c, name, media_type):
     """更新容器中某个文件在 mime_map 与 OPF manifest 里的 media-type。"""
